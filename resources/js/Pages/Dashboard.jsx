@@ -345,6 +345,7 @@ export default function Dashboard({
                                         <span className="block text-[10.5px] uppercase font-bold text-indigo-700">
                                             Total Billed Revenue
                                         </span>
+                                        <span className="mt-0.5 block text-[10px] font-bold text-amber-700">Discount: ৳{(Number(stats.totalInvoiceDiscount) || 0).toLocaleString("en-IN")}</span>
                                         <span className="block text-[18px] font-black text-indigo-900 mt-0.5 tabular-nums">
                                             ৳{(Number(stats.totalBilledRevenue) || 0).toLocaleString("en-IN")}
                                         </span>
@@ -729,6 +730,7 @@ export default function Dashboard({
                         <p className="text-[11px] font-bold uppercase text-gray-500 mt-1">
                             This Month Billed
                         </p>
+                        <p className="text-[10px] font-bold text-amber-700 mt-0.5">Discount: ৳{(Number(stats.monthlyInvoiceDiscount) || 0).toLocaleString("en-IN")}</p>
                     </Link>
 
                     <Link

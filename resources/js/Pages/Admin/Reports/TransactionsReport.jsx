@@ -91,7 +91,7 @@ export default function TransactionsReport({ transactions = { data: [], links: [
     const recordList = transactions.data || [];
     const hasActiveFilters = accountId || sourceType || fromDate || toDate || searchTerm;
 
-    const exportHeaders = ['SL', 'Date', 'Account', 'Source / Context', 'Description', 'Ref No', 'Type', 'Amount (৳)'];
+    const exportHeaders = ['SL', 'Date', 'Account', 'Source / Context', 'Description', 'Ref No', 'Type', 'Amount (৳)', 'Discount (৳)'];
     const exportRows = useMemo(() => {
         return recordList.map((tx, idx) => [
             idx + 1,
@@ -101,7 +101,8 @@ export default function TransactionsReport({ transactions = { data: [], links: [
             tx.description || '',
             tx.reference_number || '-',
             tx.type?.toUpperCase() || '',
-            parseFloat(tx.amount || 0).toFixed(2)
+            parseFloat(tx.amount || 0).toFixed(2),
+            parseFloat(tx.discount_amount || 0).toFixed(2)
         ]);
     }, [recordList]);
 
@@ -283,6 +284,7 @@ export default function TransactionsReport({ transactions = { data: [], links: [
                                     <th className="px-5 py-4 text-left text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Source Type</th>
                                     <th className="px-5 py-4 text-left text-[11px] font-extrabold text-slate-500 uppercase tracking-wider w-[35%]">Reference & Details</th>
                                     <th className="px-5 py-4 text-right text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Amount</th>
+                                    <th className="px-5 py-4 text-right text-[11px] font-extrabold text-amber-700 uppercase tracking-wider">Discount</th>
                                     <th className="px-5 py-4 text-right text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Balance</th>
                                     <th className="px-5 py-4 text-center text-[11px] font-extrabold text-slate-500 uppercase tracking-wider no-print w-[80px]">Action</th>
                                 </tr>
@@ -331,6 +333,9 @@ export default function TransactionsReport({ transactions = { data: [], links: [
                                                 <span className={`inline-flex items-center justify-end font-bold text-[14px] tabular-nums px-2.5 py-1 rounded-md ${isCredit ? "text-emerald-700 bg-emerald-50" : "text-rose-700 bg-rose-50"}`}>
                                                     {isCredit ? '+' : '-'} <Taka className="ml-0.5" />{Number(tx.amount).toLocaleString('en-IN')}
                                                 </span>
+                                            </td>
+                                            <td className="px-5 py-4 text-right font-bold tabular-nums text-amber-700">
+                                                {Number(tx.discount_amount || 0) > 0 ? <><Taka />{Number(tx.discount_amount).toLocaleString('en-IN')}</> : <span className="text-slate-300">—</span>}
                                             </td>
                                             <td className="px-5 py-4 text-right font-extrabold text-slate-800 text-[14px] tabular-nums">
                                                 {tx.balance_after == null ? <span className="text-slate-300">—</span> : <><Taka />{Number(tx.balance_after).toLocaleString('en-IN')}</>}

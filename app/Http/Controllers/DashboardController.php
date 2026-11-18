@@ -19,6 +19,7 @@ class DashboardController extends Controller
 
         // 2. Market Dues & Advances
         $totalInvoiced = Invoice::whereIn('id', $validInvoiceIds)->whereNull('deleted_at')->sum('grand_total');
+        $totalInvoiceDiscount = Invoice::whereIn('id', $validInvoiceIds)->whereNull('deleted_at')->sum('discount');
         $totalPaid = DB::table('invoice_payments')->whereIn('invoice_id', $validInvoiceIds)->sum('amount')
             + Invoice::whereIn('id', $validInvoiceIds)->whereNull('deleted_at')->sum('advance_used');
         $clientAdvance = max((float) ClientAdvance::sum('amount') - (float) ClientAdvance::sum('used_amount'), 0);
@@ -66,6 +67,11 @@ class DashboardController extends Controller
             ->whereYear('invoice_date', $currentYear)
             ->whereNull('deleted_at')
             ->sum('grand_total');
+        $monthlyInvoiceDiscount = Invoice::whereIn('id', $validInvoiceIds)
+            ->whereMonth('invoice_date', $currentMonth)
+            ->whereYear('invoice_date', $currentYear)
+            ->whereNull('deleted_at')
+            ->sum('discount');
 
         $monthlySalaryPaid = (float) Transaction::where('transactionable_type', Salary::class)->where('type', 'debit')
             ->whereMonth('transaction_date', $currentMonth)
@@ -107,6 +113,7 @@ class DashboardController extends Controller
 
             // 🟢 NEW: Revenue Data passed to frontend
             'totalBilledRevenue' => $totalInvoiced, // Billed revenue including dues
+            'totalInvoiceDiscount' => $totalInvoiceDiscount,
             'totalCollectedRevenue' => $totalPaid,  // Collected revenue excluding dues
 
             'totalReceivables' => $totalReceivables,
@@ -135,6 +142,7 @@ class DashboardController extends Controller
             'totalProjectDue' => ProjectExpense::sum('due_amount'),
 
             'monthlyRevenue' => $monthlyRevenue,
+            'monthlyInvoiceDiscount' => $monthlyInvoiceDiscount,
             'monthlyExpensesOnly' => $monthlyExpenses,
             'monthlyOfficeExpenses' => $monthlyOfficeExpenses,
             'monthlySampleExpenses' => $monthlySampleExpenses,

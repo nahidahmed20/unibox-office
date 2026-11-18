@@ -193,18 +193,22 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
     const filteredMonths = monthlyReport.filter(m => (m.month || '').toLowerCase().includes(searchMonth.toLowerCase()));
 
     const clientTotals = filteredClients.reduce((totals, row) => {
-        ['total_projects', 'total_budget', 'total_expense', 'total_invoices', 'total_billed', 'total_paid', 'total_due'].forEach(key => { totals[key] += Number(row[key] || 0); });
+        ['total_projects', 'total_budget', 'total_expense', 'total_invoices', 'total_billed', 'total_discount', 'total_paid', 'total_due'].forEach(key => { totals[key] += Number(row[key] || 0); });
         return totals;
-    }, { total_projects: 0, total_budget: 0, total_expense: 0, total_invoices: 0, total_billed: 0, total_paid: 0, total_due: 0 });
+    }, { total_projects: 0, total_budget: 0, total_expense: 0, total_invoices: 0, total_billed: 0, total_discount: 0, total_paid: 0, total_due: 0 });
 
     const monthlyReportTotals = filteredMonths.reduce((totals, m) => {
         totals.budget += Number(m.month_budget || 0);
+        totals.gross_invoiced += Number(m.month_gross_invoiced || 0);
+        totals.discount += Number(m.month_discount || 0);
+        totals.accrual_revenue += Number(m.month_accrual_revenue || 0);
+        totals.received += Number(m.month_received || 0);
         totals.expense += Number(m.month_expense || 0);
         totals.profit += Number(m.month_profit || 0);
         return totals;
-    }, { budget: 0, expense: 0, profit: 0 });
+    }, { budget: 0, gross_invoiced: 0, discount: 0, accrual_revenue: 0, received: 0, expense: 0, profit: 0 });
 
-    const exportClientHeaders = ['Client Name', 'Total Projects', 'Project Budget (Tk)', 'Project Cost (Expenses) (Tk)', 'Invoices Generated', 'Total Billed (Tk)', 'Received (Paid) (Tk)', 'Net Due (Tk)'];
+    const exportClientHeaders = ['Client Name', 'Total Projects', 'Project Budget (Tk)', 'Project Cost (Expenses) (Tk)', 'Invoices Generated', 'Total Billed (Tk)', 'Discount (Tk)', 'Received (Paid) (Tk)', 'Net Due (Tk)'];
     const exportClientRows = useMemo(() => {
         return filteredClients.map(c => [
             c.client_name || '—',
@@ -213,12 +217,13 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
             Number(c.total_expense || 0),
             Number(c.total_invoices || 0),
             Number(c.total_billed || 0),
+            Number(c.total_discount || 0),
             Number(c.total_paid || 0),
             Number(c.total_due || 0),
         ]);
     }, [filteredClients]);
 
-    const exportMonthlyHeaders = ['Month', 'Project Name', 'Client', 'Budget (Tk)', 'Cost (Expenses) (Tk)', 'Est. Profit (Tk)', 'Status'];
+    const exportMonthlyHeaders = ['Month', 'Project Name', 'Client', 'Budget (Tk)', 'Gross Invoice (Tk)', 'Discount (Tk)', 'Accrual Revenue (Tk)', 'Received (Tk)', 'Cost (Expenses) (Tk)', 'Profit / Loss (Tk)', 'Status'];
     const exportMonthlyRows = useMemo(() => {
         const mRows = [];
         filteredMonths.forEach(m => {
@@ -228,6 +233,10 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                     p.title || '—',
                     p.client || '—',
                     Number(p.budget || 0),
+                    Number(p.gross_invoiced || 0),
+                    Number(p.discount || 0),
+                    Number(p.accrual_revenue || 0),
+                    Number(p.received || 0),
                     Number(p.expense || 0),
                     Number(p.profit || 0),
                     p.status || '—'
@@ -238,6 +247,10 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                 '',
                 '',
                 Number(m.month_budget || 0),
+                Number(m.month_gross_invoiced || 0),
+                Number(m.month_discount || 0),
+                Number(m.month_accrual_revenue || 0),
+                Number(m.month_received || 0),
                 Number(m.month_expense || 0),
                 Number(m.month_profit || 0),
                 ''
@@ -323,8 +336,9 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 border-t border-slate-200 bg-slate-50/50 p-5 sm:px-8 md:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-3 border-t border-slate-200 bg-slate-50/50 p-5 sm:px-8 md:grid-cols-6">
                         <Tile label="Total Invoiced" sub="(Revenue)" value={summary.accrual_revenue} tone="text-blue-700" op="−" />
+                        <Tile label="Discount Given" sub="(Included in net invoices)" value={summary.accrual_discount} tone="text-amber-700" />
                         <Tile label="Project Bills" sub="(Direct Costs)" value={summary.accrual_project_cost} tone="text-rose-600" op="−" />
                         <Tile label="Office Expenses" sub="(Overheads)" value={summary.accrual_office_cost} tone="text-rose-600" op="−" />
                         <Tile label="Salaries" sub="(Payroll)" value={summary.accrual_salary_cost} tone="text-rose-600" op="=" />
@@ -362,7 +376,7 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                 <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-md">
                     <div className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-4 pt-3 sm:px-6 no-print">
                         {[
-                            ['profit_loss', 'fa-solid fa-users', 'Client-wise summary', '(Client Report)'],
+                            ['profit_loss', 'fa-solid fa-chart-line', 'Profit & Loss', '(Client Report)'],
                             ['monthly', 'fa-regular fa-calendar-days', 'Project accrual', '(Project Report)'],
                         ].map(([id, icon, label, sub]) => (
                             <button
@@ -396,6 +410,7 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                             <th className={`${th} text-right`}>Project cost</th>
                                             <th className={`${th} border-l border-slate-200 text-center`}>Invoices</th>
                                             <th className={`${th} text-right`}>Total billed</th>
+                                            <th className={`${th} text-right text-amber-700`}>Discount</th>
                                             <th className={`${th} bg-emerald-50/60 text-right`}>Received</th>
                                             <th className={`${th} bg-rose-50/60 text-right`}>Net due</th>
                                         </tr>
@@ -420,10 +435,11 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                                     <span className="inline-flex min-w-[32px] justify-center rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-[12px] font-bold tabular-nums text-violet-700 shadow-sm">{fmt(client.total_invoices)}</span>
                                                 </td>
                                                 <td className="px-5 py-4 text-right font-bold tabular-nums text-violet-700"><Taka className="opacity-60" /> {fmt(client.total_billed)}</td>
+                                                <td className="px-5 py-4 text-right font-bold tabular-nums text-amber-700"><Taka className="opacity-60" /> {fmt(client.total_discount)}</td>
                                                 <td className="bg-emerald-50/30 px-5 py-4 text-right font-bold tabular-nums text-emerald-600"><Taka className="opacity-60" /> {fmt(client.total_paid)}</td>
                                                 <td className={`bg-rose-50/30 px-5 py-4 text-right text-[14.5px] font-extrabold tabular-nums ${Number(client.total_due) > 0 ? 'text-rose-600' : 'text-slate-400'}`}><Taka className="opacity-60" /> {fmt(client.total_due)}</td>
                                             </tr>
-                                        )) : <EmptyRow cols={8} icon="fa-solid fa-users-slash" text="No clients found for this period." />}
+                                        )) : <EmptyRow cols={9} icon="fa-solid fa-users-slash" text="No clients found for this period." />}
                                     </tbody>
                                     {filteredClients.length > 0 && (
                                         <tfoot className="border-t-4 border-slate-200 bg-slate-100 text-[13.5px] font-extrabold text-slate-800">
@@ -434,6 +450,7 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                                 <td className="px-5 py-4 text-right tabular-nums text-[15px]"><Taka className="text-[12px] opacity-70" /> {fmt(clientTotals.total_expense)}</td>
                                                 <td className="px-5 py-4 text-center tabular-nums text-[15px]">{fmt(clientTotals.total_invoices)}</td>
                                                 <td className="px-5 py-4 text-right tabular-nums text-[15px]"><Taka className="text-[12px] opacity-70" /> {fmt(clientTotals.total_billed)}</td>
+                                                <td className="px-5 py-4 text-right tabular-nums text-[15px] text-amber-700"><Taka className="text-[12px] opacity-70" /> {fmt(clientTotals.total_discount)}</td>
                                                 <td className="px-5 py-4 text-right tabular-nums text-emerald-700 text-[15px]"><Taka className="text-[12px] opacity-70" /> {fmt(clientTotals.total_paid)}</td>
                                                 <td className="px-5 py-4 text-right tabular-nums text-rose-700 text-[15px]"><Taka className="text-[12px] opacity-70" /> {fmt(clientTotals.total_due)}</td>
                                             </tr>
@@ -456,13 +473,13 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                 exportTitle="Monthly Projects Report"
                             />
 
-                            <div className="soft-scroll overflow-x-auto pb-4">
-                                <table id="monthly-report-table" className="w-full min-w-[950px] whitespace-nowrap border-collapse text-left">
+            <div className="soft-scroll overflow-x-auto pb-4">
+                                <table id="monthly-report-table" className="w-full min-w-[1600px] whitespace-nowrap border-collapse text-left">
                                     {filteredMonths.length > 0 ? filteredMonths.map((data) => (
                                         <React.Fragment key={data.month}>
                                             <thead>
                                                 <tr className="month-header bg-slate-900 text-white">
-                                                    <th colSpan="5" className="px-6 py-4 text-[15px] font-black uppercase tracking-widest">
+                                                    <th colSpan="9" className="px-6 py-4 text-[15px] font-black uppercase tracking-widest">
                                                         <div className="flex items-center gap-3"><i className="fa-regular fa-calendar-days text-indigo-400 text-lg"></i>{data.month}</div>
                                                     </th>
                                                 </tr>
@@ -470,8 +487,12 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                                     <th className={th}>Project Name</th>
                                                     <th className={th}>Client</th>
                                                     <th className={`${th} text-right`}>Budget</th>
+                                                    <th className={`${th} text-right`}>Gross Invoice</th>
+                                                    <th className={`${th} text-right text-amber-700`}>Discount</th>
+                                                    <th className={`${th} text-right text-indigo-700`}>Accrual Revenue</th>
+                                                    <th className={`${th} text-right text-emerald-700`}>Received</th>
                                                     <th className={`${th} text-right`}>Cost</th>
-                                                    <th className={`${th} text-right`}>Est. Profit</th>
+                                                    <th className={`${th} text-right`}>Profit / Loss</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="text-[13.5px] text-slate-800">
@@ -490,9 +511,14 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                                         </td>
                                                         <td className="px-6 py-4 font-bold text-slate-600">{proj.client}</td>
                                                         <td className="px-6 py-4 text-right font-bold tabular-nums text-blue-600"><Taka className="opacity-60" /> {fmt(proj.budget)}</td>
+                                                        <td className="px-6 py-4 text-right font-bold tabular-nums text-violet-700"><Taka className="opacity-60" /> {fmt(proj.gross_invoiced)}</td>
+                                                        <td className="px-6 py-4 text-right font-bold tabular-nums text-amber-700"><Taka className="opacity-60" /> {fmt(proj.discount)}</td>
+                                                        <td className="px-6 py-4 text-right font-extrabold tabular-nums text-indigo-700"><Taka className="opacity-60" /> {fmt(proj.accrual_revenue)}</td>
+                                                        <td className="px-6 py-4 text-right font-extrabold tabular-nums text-emerald-700"><Taka className="opacity-60" /> {fmt(proj.received)}</td>
                                                         <td className="px-6 py-4 text-right font-bold tabular-nums text-orange-500"><Taka className="opacity-60" /> {fmt(proj.expense)}</td>
                                                         <td className={`px-6 py-4 text-right font-extrabold tabular-nums ${Number(proj.profit) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                                            {Number(proj.profit) > 0 ? '+' : ''}<Taka className="opacity-60" /> {fmt(proj.profit)}
+                                                            <div>{Number(proj.profit) >= 0 ? '+' : '−'}<Taka className="opacity-60" /> {fmt(Math.abs(Number(proj.profit || 0)))}</div>
+                                                            <span className="text-[10.5px] font-black uppercase tracking-wide">{Number(proj.profit) >= 0 ? 'লাভ' : 'ক্ষতি'}</span>
                                                         </td>
                                                     </tr>
                                                 ))}
@@ -501,15 +527,20 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                                         Summary for {data.month}
                                                     </td>
                                                     <td className="px-6 py-4 text-right text-[15px] font-extrabold tabular-nums text-blue-700"><Taka className="text-[12px] opacity-70" /> {fmt(data.month_budget)}</td>
+                                                    <td className="px-6 py-4 text-right text-[15px] font-extrabold tabular-nums text-violet-700"><Taka className="text-[12px] opacity-70" /> {fmt(data.month_gross_invoiced)}</td>
+                                                    <td className="px-6 py-4 text-right text-[15px] font-extrabold tabular-nums text-amber-700"><Taka className="text-[12px] opacity-70" /> {fmt(data.month_discount)}</td>
+                                                    <td className="px-6 py-4 text-right text-[15px] font-extrabold tabular-nums text-indigo-700"><Taka className="text-[12px] opacity-70" /> {fmt(data.month_accrual_revenue)}</td>
+                                                    <td className="px-6 py-4 text-right text-[15px] font-extrabold tabular-nums text-emerald-700"><Taka className="text-[12px] opacity-70" /> {fmt(data.month_received)}</td>
                                                     <td className="px-6 py-4 text-right text-[15px] font-extrabold tabular-nums text-orange-600"><Taka className="text-[12px] opacity-70" /> {fmt(data.month_expense)}</td>
                                                     <td className={`px-6 py-4 text-right text-[16px] font-extrabold tabular-nums ${Number(data.month_profit) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                                                        {Number(data.month_profit) > 0 ? '+' : ''}<Taka className="text-[12px] opacity-70" /> {fmt(data.month_profit)}
+                                                        <div>{Number(data.month_profit) >= 0 ? '+' : '−'}<Taka className="text-[12px] opacity-70" /> {fmt(Math.abs(Number(data.month_profit || 0)))}</div>
+                                                        <span className="text-[10px] font-black uppercase tracking-wide">{Number(data.month_profit) >= 0 ? 'লাভ' : 'ক্ষতি'}</span>
                                                     </td>
                                                 </tr>
                                             </tbody>
                                         </React.Fragment>
                                     )) : (
-                                        <tbody><EmptyRow cols={5} icon="fa-regular fa-calendar-xmark" text="No monthly records found." /></tbody>
+                                        <tbody><EmptyRow cols={9} icon="fa-regular fa-calendar-xmark" text="No monthly records found." /></tbody>
                                     )}
 
                                     {filteredMonths.length > 0 && (
@@ -517,9 +548,13 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                             <tr>
                                                 <td colSpan="2" className="px-6 py-5 text-right uppercase tracking-widest text-[12.5px] text-slate-300">Overall Grand Total</td>
                                                 <td className="px-6 py-5 text-right tabular-nums text-[16px] text-blue-300"><Taka className="text-[12px] opacity-70" /> {fmt(monthlyReportTotals.budget)}</td>
+                                                <td className="px-6 py-5 text-right tabular-nums text-[16px] text-violet-300"><Taka className="text-[12px] opacity-70" /> {fmt(monthlyReportTotals.gross_invoiced)}</td>
+                                                <td className="px-6 py-5 text-right tabular-nums text-[16px] text-amber-300"><Taka className="text-[12px] opacity-70" /> {fmt(monthlyReportTotals.discount)}</td>
+                                                <td className="px-6 py-5 text-right tabular-nums text-[16px] text-indigo-300"><Taka className="text-[12px] opacity-70" /> {fmt(monthlyReportTotals.accrual_revenue)}</td>
+                                                <td className="px-6 py-5 text-right tabular-nums text-[16px] text-emerald-300"><Taka className="text-[12px] opacity-70" /> {fmt(monthlyReportTotals.received)}</td>
                                                 <td className="px-6 py-5 text-right tabular-nums text-[16px] text-orange-300"><Taka className="text-[12px] opacity-70" /> {fmt(monthlyReportTotals.expense)}</td>
                                                 <td className={`px-6 py-5 text-right tabular-nums text-[18px] ${monthlyReportTotals.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                                    {monthlyReportTotals.profit > 0 ? '+' : ''}<Taka className="text-[14px] opacity-70" /> {fmt(monthlyReportTotals.profit)}
+                                                    {monthlyReportTotals.profit >= 0 ? '+' : '−'}<Taka className="text-[14px] opacity-70" /> {fmt(Math.abs(monthlyReportTotals.profit))} · {monthlyReportTotals.profit >= 0 ? 'লাভ' : 'ক্ষতি'}
                                                 </td>
                                             </tr>
                                         </tfoot>

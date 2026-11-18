@@ -34,12 +34,13 @@ export default function Show({ client }) {
             };
         } else {
             return {
-                headers: ['Invoice #', 'Date', 'Status', 'Grand Total (Tk)', 'Paid (Tk)', 'Due (Tk)'],
+                headers: ['Invoice #', 'Date', 'Status', 'Grand Total (Tk)', 'Discount (Tk)', 'Paid (Tk)', 'Due (Tk)'],
                 rows: (invoices || []).map(i => [
                     i.invoice_number || '—',
                     i.invoice_date || '—',
                     i.status || '—',
                     Number(i.grand_total || 0),
+                    Number(i.discount || 0),
                     Number(i.paid_amount || 0),
                     Number(i.due_amount || 0)
                 ]),
@@ -210,6 +211,7 @@ export default function Show({ client }) {
                                         <th className="px-6 py-4.5">Date</th>
                                         <th className="px-6 py-4.5">Status</th>
                                         <th className="px-6 py-4.5 text-right">Grand Total</th>
+                                        <th className="px-6 py-4.5 text-right text-amber-700">Discount</th>
                                         <th className="px-6 py-4.5 text-right">Paid</th>
                                         <th className="px-6 py-4.5 text-right">Due</th>
                                     </tr>
@@ -236,6 +238,9 @@ export default function Show({ client }) {
                                             <td className="px-6 py-4 text-right font-black text-gray-700 align-top tabular-nums">
                                                 <Taka/>{Number(inv.grand_total).toLocaleString('en-IN')}
                                             </td>
+                                            <td className="px-6 py-4 text-right font-black text-amber-700 align-top tabular-nums">
+                                                {Number(inv.discount || 0) > 0 ? <><Taka/>{Number(inv.discount).toLocaleString('en-IN')}</> : '—'}
+                                            </td>
                                             <td className="px-6 py-4 text-right font-black text-emerald-600 align-top tabular-nums bg-emerald-50/30">
                                                 <Taka className="text-emerald-500"/>{Number(inv.paid_amount || 0).toLocaleString('en-IN')}
                                             </td>
@@ -244,7 +249,7 @@ export default function Show({ client }) {
                                             </td>
                                         </tr>
                                     )) : (
-                                        <tr><td colSpan="6" className="px-6 py-20 text-center text-gray-400 font-bold text-[15px]"><i className="fa-solid fa-file-invoice text-4xl mb-4 block text-gray-200"></i>No invoices generated yet.</td></tr>
+                                        <tr><td colSpan="7" className="px-6 py-20 text-center text-gray-400 font-bold text-[15px]"><i className="fa-solid fa-file-invoice text-4xl mb-4 block text-gray-200"></i>No invoices generated yet.</td></tr>
                                     )}
                                 </tbody>
                             </table>

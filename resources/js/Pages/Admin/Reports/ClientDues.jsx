@@ -5,7 +5,7 @@ import Swal from "sweetalert2";
 import CustomSelect from '@/Components/CustomSelect';
 import TableExportButtons from '@/Components/TableExportButtons';
 
-export default function ClientDues({ clientDues, filters, grandTotalDue = 0, grandTotalInvoiceDue = 0, grandTotalAdvance = 0, grandTotalNetDue = 0 }) {
+export default function ClientDues({ clientDues, filters, grandTotalDue = 0, grandTotalInvoiceDue = 0, grandTotalDiscount = 0, grandTotalAdvance = 0, grandTotalNetDue = 0 }) {
     const { auth } = usePage().props;
     const isSuperAdmin = auth?.roles?.includes('Super Admin') || auth?.roles?.includes('super-admin');
     const permissions = auth?.permissions || [];
@@ -43,7 +43,7 @@ export default function ClientDues({ clientDues, filters, grandTotalDue = 0, gra
     /* =========================================
        EXPORT FUNCTIONS (Copy, CSV, Print)
     ========================================= */
-    const exportHeaders = ['SL', 'Client Name', 'Company', 'Phone', 'Total Billed (৳)', 'Total Paid (৳)', 'Invoice Due (৳)', 'Available Advance (৳)', 'Net Due (৳)'];
+    const exportHeaders = ['SL', 'Client Name', 'Company', 'Phone', 'Total Billed (৳)', 'Discount (৳)', 'Total Paid (৳)', 'Invoice Due (৳)', 'Available Advance (৳)', 'Net Due (৳)'];
     const exportRows = useMemo(() => {
         return clients.map((c, idx) => {
             const billed = parseFloat(c.total_invoiced || 0);
@@ -57,6 +57,7 @@ export default function ClientDues({ clientDues, filters, grandTotalDue = 0, gra
                 c.company_name || 'Individual',
                 c.phone || 'N/A',
                 billed.toFixed(2),
+                Number(c.total_discount || 0).toFixed(2),
                 paid.toFixed(2),
                 invDue.toFixed(2),
                 advance.toFixed(2),
@@ -158,6 +159,7 @@ export default function ClientDues({ clientDues, filters, grandTotalDue = 0, gra
                                     <i className="fa-solid fa-bangladeshi-taka-sign text-[18px] mr-1 opacity-80"></i>
                                     {Number(grandTotalInvoiceDue || grandTotalDue).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                                 </h3>
+                                <p className="mt-1 text-[10.5px] font-bold text-amber-700">Discount given: ৳{Number(grandTotalDiscount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                             </div>
                         </div>
                     </div>
@@ -246,6 +248,7 @@ export default function ClientDues({ clientDues, filters, grandTotalDue = 0, gra
                                     <th className="px-5 py-4 w-12">SL</th>
                                     <th className="px-5 py-4">Client Profile</th>
                                     <th className="px-5 py-4 text-right bg-blue-50/40">Total Billed</th>
+                                    <th className="px-5 py-4 text-right bg-amber-50/40 text-amber-800">Discount</th>
                                     <th className="px-5 py-4 text-right bg-emerald-50/40">Total Paid</th>
                                     <th className="px-5 py-4 text-right bg-amber-50/40">Invoice Due</th>
                                     <th className="px-5 py-4 text-right bg-purple-50/40">Avail. Advance</th>
@@ -256,7 +259,7 @@ export default function ClientDues({ clientDues, filters, grandTotalDue = 0, gra
                             <tbody className="text-[13.5px] text-gray-800 divide-y divide-gray-100">
                                 {clients.length === 0 ? (
                                     <tr>
-                                        <td colSpan="8" className="px-6 py-20 text-center text-gray-500">
+                                        <td colSpan="9" className="px-6 py-20 text-center text-gray-500">
                                             <div className="flex flex-col items-center justify-center">
                                                 <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                                                     <i className="fa-solid fa-check-double text-2xl text-gray-400"></i>
@@ -306,6 +309,9 @@ export default function ClientDues({ clientDues, filters, grandTotalDue = 0, gra
                                                     <span className="font-bold text-blue-700 tabular-nums">
                                                         {invoiced > 0 ? <><i className="fa-solid fa-bangladeshi-taka-sign text-[11px] mr-1 opacity-60"></i>{invoiced.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</> : <span className="text-gray-300">-</span>}
                                                     </span>
+                                                </td>
+                                                <td className="px-5 py-4 text-right bg-amber-50/20 group-hover:bg-amber-50/40 transition-colors font-bold tabular-nums text-amber-700">
+                                                    {Number(client.total_discount || 0) > 0 ? <><i className="fa-solid fa-bangladeshi-taka-sign text-[11px] mr-1 opacity-60"></i>{Number(client.total_discount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</> : <span className="text-gray-300">-</span>}
                                                 </td>
                                                 <td className="px-5 py-4 text-right bg-emerald-50/20 group-hover:bg-emerald-50/40 transition-colors">
                                                     <span className="font-bold text-emerald-600 tabular-nums">

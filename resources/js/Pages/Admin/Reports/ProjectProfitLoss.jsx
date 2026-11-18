@@ -45,7 +45,7 @@ export default function ProjectProfitLoss({ projects = [], summary = {}, clients
         router.get(route('admin.reports.project-profit'), {}, { preserveState: true, replace: true });
     };
 
-    const exportHeaders = ['Project Title', 'Client', 'Start Date', 'Status', 'Budget (Tk)', 'Invoiced Bill (Tk)', 'Collected (Tk)', 'Client Due (Tk)', 'Project Expense (Tk)', 'Vendor Due (Tk)', 'Net Profit/Loss (Tk)', 'Margin %'];
+    const exportHeaders = ['Project Title', 'Client', 'Start Date', 'Status', 'Budget (Tk)', 'Gross Bill (Tk)', 'Discount (Tk)', 'Net Bill (Tk)', 'Collected (Tk)', 'Client Due (Tk)', 'Project Expense (Tk)', 'Vendor Due (Tk)', 'Net Profit/Loss (Tk)', 'Margin %'];
     const exportRows = useMemo(() => {
         return (projects || []).map((p) => [
             p.title || '—',
@@ -53,6 +53,8 @@ export default function ProjectProfitLoss({ projects = [], summary = {}, clients
             p.start_date || '—',
             p.status || '—',
             Number(p.budget || 0),
+            Number(p.gross_invoiced || 0),
+            Number(p.discount || 0),
             Number(p.invoiced || 0),
             Number(p.collected || 0),
             Number(p.receivable || 0),
@@ -145,13 +147,13 @@ export default function ProjectProfitLoss({ projects = [], summary = {}, clients
                             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
                                 <i className="fa-solid fa-file-invoice-dollar"></i>
                             </div>
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Total Invoiced</span>
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Gross Invoiced</span>
                         </div>
                         <div className="text-[22px] font-black text-indigo-900 tabular-nums">
-                            <Taka className="text-[18px]" />{Number(summary.total_invoiced || 0).toLocaleString('en-IN')}
+                            <Taka className="text-[18px]" />{Number(summary.total_gross_invoiced || 0).toLocaleString('en-IN')}
                         </div>
                         <div className="text-[11.5px] font-bold text-slate-500 mt-1">
-                            Project Budget: ৳{Number(summary.total_budget || 0).toLocaleString('en-IN')} ({summary.total_projects || 0} projects)
+                            Discount: ৳{Number(summary.total_discount || 0).toLocaleString('en-IN')} · Net Bill: ৳{Number(summary.total_invoiced || 0).toLocaleString('en-IN')}
                         </div>
                     </div>
 
@@ -286,7 +288,9 @@ export default function ProjectProfitLoss({ projects = [], summary = {}, clients
                                     <th className="px-5 py-4 text-[11px] font-extrabold text-[#64748B] uppercase">Project & Client</th>
                                     <th className="px-4 py-4 text-center text-[11px] font-extrabold text-[#64748B] uppercase">Status</th>
                                     <th className="px-4 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Budget</th>
-                                    <th className="px-4 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Invoiced Bill</th>
+                                    <th className="px-4 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Gross Bill</th>
+                                    <th className="px-4 py-4 text-right text-[11px] font-extrabold text-amber-700 uppercase">Discount</th>
+                                    <th className="px-4 py-4 text-right text-[11px] font-extrabold text-indigo-700 uppercase">Net Bill</th>
                                     <th className="px-4 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Collected</th>
                                     <th className="px-4 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Client Due</th>
                                     <th className="px-4 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Project Expense</th>
@@ -326,11 +330,13 @@ export default function ProjectProfitLoss({ projects = [], summary = {}, clients
                                                 </td>
                                                 <td className="px-4 py-4 text-right tabular-nums">
                                                     {p.is_billed ? (
-                                                        <span className="font-bold text-indigo-700"><Taka />{Number(p.invoiced).toLocaleString('en-IN')}</span>
+                                                        <span className="font-bold text-indigo-700"><Taka />{Number(p.gross_invoiced || 0).toLocaleString('en-IN')}</span>
                                                     ) : (
                                                         <span className="text-[11.5px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Unbilled</span>
                                                     )}
                                                 </td>
+                                                <td className="px-4 py-4 text-right tabular-nums font-bold text-amber-700">{Number(p.discount || 0) > 0 ? <><Taka />{Number(p.discount).toLocaleString('en-IN')}</> : '—'}</td>
+                                                <td className="px-4 py-4 text-right tabular-nums font-black text-indigo-800"><Taka />{Number(p.invoiced || 0).toLocaleString('en-IN')}</td>
                                                 <td className="px-4 py-4 text-right font-bold text-emerald-700 tabular-nums">
                                                     <Taka />{Number(p.collected).toLocaleString('en-IN')}
                                                 </td>
@@ -361,6 +367,8 @@ export default function ProjectProfitLoss({ projects = [], summary = {}, clients
                                         <tr className="bg-slate-900 text-white font-black">
                                             <td colSpan="2" className="px-5 py-4 text-right uppercase text-[13px]">Grand Total:</td>
                                             <td className="px-4 py-4 text-right tabular-nums"><Taka />{Number(summary.total_budget || 0).toLocaleString('en-IN')}</td>
+                                            <td className="px-4 py-4 text-right tabular-nums text-indigo-300"><Taka />{Number(summary.total_gross_invoiced || 0).toLocaleString('en-IN')}</td>
+                                            <td className="px-4 py-4 text-right tabular-nums text-amber-300"><Taka />{Number(summary.total_discount || 0).toLocaleString('en-IN')}</td>
                                             <td className="px-4 py-4 text-right tabular-nums text-indigo-300"><Taka />{Number(summary.total_invoiced || 0).toLocaleString('en-IN')}</td>
                                             <td className="px-4 py-4 text-right tabular-nums text-emerald-300"><Taka />{Number(summary.total_collected || 0).toLocaleString('en-IN')}</td>
                                             <td className="px-4 py-4 text-right tabular-nums text-rose-300"><Taka />{Number(summary.total_receivable || 0).toLocaleString('en-IN')}</td>

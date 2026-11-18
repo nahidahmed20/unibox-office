@@ -64,6 +64,7 @@ class InvoiceController extends Controller
 
         $totals = [
             'grand_total' => $invoicesList->sum('grand_total'),
+            'discount' => $invoicesList->sum('discount'),
             'paid_amount' => $invoicesList->sum(function ($inv) {
                 return (float) $inv->payments_sum_amount + (float) ($inv->getRawOriginal('advance_used') ?? 0);
             }),
@@ -164,7 +165,7 @@ class InvoiceController extends Controller
             'invoice_date'       => 'required|date',
             'due_date'           => 'required|date',
             'sub_total'          => 'required|numeric|min:0',
-            'tax'                => 'nullable|numeric',
+            'tax'                => 'nullable|numeric|min:0',
             'discount'           => 'nullable|numeric|min:0',
             'grand_total'        => 'required|numeric|min:0',
             'status'             => 'required|in:unpaid,partially_paid,paid,overdue',
@@ -179,6 +180,7 @@ class InvoiceController extends Controller
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.total'      => 'required|numeric|min:0',
         ]);
+        $validated = $this->normalizeInvoiceTotals($validated);
 
         DB::transaction(function () use ($validated) {
             $invoiceData = collect($validated)->except(['items', 'use_advance_amount'])->toArray();
@@ -254,7 +256,7 @@ class InvoiceController extends Controller
             'invoice_date'       => 'required|date',
             'due_date'           => 'required|date',
             'sub_total'          => 'required|numeric|min:0',
-            'tax'                => 'nullable|numeric',
+            'tax'                => 'nullable|numeric|min:0',
             'discount'           => 'nullable|numeric|min:0',
             'grand_total'        => 'required|numeric|min:0',
             'use_advance_amount' => 'nullable|numeric|min:0',
@@ -269,6 +271,7 @@ class InvoiceController extends Controller
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.total'      => 'required|numeric|min:0',
         ]);
+        $validated = $this->normalizeInvoiceTotals($validated);
 
         DB::transaction(function () use ($invoice, $validated) {
             $this->reverseAdvancePayments($invoice);
@@ -326,6 +329,25 @@ class InvoiceController extends Controller
                 $project->update(['budget' => collect($projectItems)->sum('total')]);
             }
         }
+    }
+
+    private function normalizeInvoiceTotals(array $validated): array
+    {
+        $subtotal = round(collect($validated['items'])->sum(fn ($item) => (float) $item['total']), 2);
+        $taxRate = (float) ($validated['tax'] ?? 0);
+        $discount = round((float) ($validated['discount'] ?? 0), 2);
+        $beforeDiscount = round($subtotal + ($subtotal * $taxRate / 100), 2);
+
+        if ($discount > $beforeDiscount) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'discount' => 'Discount cannot be greater than the invoice amount before discount.',
+            ]);
+        }
+
+        $validated['sub_total'] = $subtotal;
+        $validated['grand_total'] = max(round($beforeDiscount - $discount, 2), 0);
+
+        return $validated;
     }
 
     public function destroy(string $id)

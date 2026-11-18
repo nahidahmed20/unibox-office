@@ -255,9 +255,19 @@ class ProjectExpenseController extends Controller
         $actualExpensePaid = min($totalPaid, $bill);
         $overpayment = max($totalPaid - $bill, 0);
 
-        // Calculate splits
-        $walletDeduction = min($actualExpensePaid, $vendorWallet);
-        $cashDeduction = $totalPaid - $walletDeduction; // Remaining to be paid via Bank/Advance
+        if (($validated['pay_type'] ?? null) === 'wallet' && $totalPaid > 0) {
+            if (!$vendor) throw new \Exception('Select a vendor to pay from its advance wallet.');
+            if ($vendorWallet < $actualExpensePaid) throw new \Exception('The selected vendor does not have enough advance balance.');
+            if ($overpayment > 0) throw new \Exception('A vendor wallet cannot be used for an amount above the bill total.');
+        }
+
+        // Deduct only from the selected source; vendor credit is not an implicit fallback.
+        $walletDeduction = ($validated['pay_type'] ?? null) === 'wallet'
+            ? $actualExpensePaid
+            : 0;
+        $cashDeduction = ($validated['pay_type'] ?? null) === 'wallet'
+            ? max($totalPaid - $actualExpensePaid, 0)
+            : $totalPaid;
 
         // Validate Cash Deduction
         if ($cashDeduction + $charge > 0) {

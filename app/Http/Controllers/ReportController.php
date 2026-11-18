@@ -240,6 +240,7 @@ class ReportController extends Controller
         $invoiceQuery = DB::table('invoices')->whereNull('deleted_at');
         $dateFilter($invoiceQuery, 'invoice_date');
         $projectValueTotal = $invoiceQuery->sum('grand_total');
+        $projectDiscountTotal = (clone $invoiceQuery)->sum('discount');
 
         // 9. Total Office Expenses
         $officeExpenseQuery = DB::table('expenses')->where(function ($q) {
@@ -270,6 +271,7 @@ class ReportController extends Controller
             'staffAdvances' => $staffAdvances,
             'projectExpensesTotal' => $projectExpensesTotal,
             'projectValueTotal' => $projectValueTotal,
+            'projectDiscountTotal' => $projectDiscountTotal,
             'officeExpensesTotal' => $officeExpensesTotal,
             'sampleExpensesTotal' => $sampleExpensesTotal,
             'payrollTotal' => $payrollTotal,
@@ -313,29 +315,67 @@ class ReportController extends Controller
             )->groupBy('projects.id', 'projects.client_id', 'projects.title', 'projects.budget', 'projects.start_date', 'projects.status', 'clients.name')
             ->orderBy('projects.start_date', 'desc')->get();
 
+        $projectBilling = [];
+        $projectIdsForAccrual = $projectsData->pluck('id')->all();
+        if ($projectIdsForAccrual) {
+            $accrualItems = DB::table('invoice_items')
+                ->join('invoices', 'invoice_items.invoice_id', '=', 'invoices.id')
+                ->whereNull('invoices.deleted_at')
+                ->whereIn('invoice_items.project_id', $projectIdsForAccrual)
+                ->select('invoice_items.project_id', 'invoice_items.total as item_total', 'invoices.id as invoice_id', 'invoices.sub_total', 'invoices.grand_total', 'invoices.discount', 'invoices.advance_used')
+                ->get();
+
+            $invoicePaymentTotals = DB::table('invoice_payments')
+                ->whereIn('invoice_id', $accrualItems->pluck('invoice_id')->unique()->all())
+                ->select('invoice_id', DB::raw('COALESCE(SUM(amount), 0) as paid'))
+                ->groupBy('invoice_id')
+                ->pluck('paid', 'invoice_id');
+
+            foreach ($accrualItems as $item) {
+                $projectId = $item->project_id;
+                $projectBilling[$projectId] ??= ['gross' => 0, 'discount' => 0, 'net' => 0, 'received' => 0, 'has_invoice' => true];
+                $ratio = (float) $item->sub_total > 0 ? (float) $item->item_total / (float) $item->sub_total : 1;
+                $gross = round(((float) $item->grand_total + (float) $item->discount) * $ratio, 2);
+                $discount = round((float) $item->discount * $ratio, 2);
+                $invoiceReceived = min((float) ($invoicePaymentTotals[$item->invoice_id] ?? 0) + (float) $item->advance_used, (float) $item->grand_total);
+                $projectBilling[$projectId]['gross'] += $gross;
+                $projectBilling[$projectId]['discount'] += $discount;
+                $projectBilling[$projectId]['net'] += max($gross - $discount, 0);
+                $projectBilling[$projectId]['received'] += round($invoiceReceived * $ratio, 2);
+            }
+        }
+
         $clientsMap = [];
         $monthlyData = [];
         foreach ($projectsData as $p) {
             $cName = $p->client_name ?? 'Unknown Client';
             if (!isset($clientsMap[$cName])) {
                 $clientsMap[$cName] = [
-                    'client_id' => $p->client_id, 'client_name' => $cName, 'total_projects' => 0, 'total_budget' => 0, 'total_expense' => 0, 'total_invoices' => 0, 'total_billed' => 0, 'total_paid' => 0, 'total_due' => 0,
+                    'client_id' => $p->client_id, 'client_name' => $cName, 'total_projects' => 0, 'total_budget' => 0, 'total_expense' => 0, 'total_invoices' => 0, 'total_billed' => 0, 'total_discount' => 0, 'total_paid' => 0, 'total_due' => 0,
                 ];
             }
             $clientsMap[$cName]['total_projects'] += 1;
             $clientsMap[$cName]['total_budget'] += (float)$p->budget;
             $clientsMap[$cName]['total_expense'] += (float)$p->total_expense;
+            $billing = $projectBilling[$p->id] ?? ['gross' => 0, 'discount' => 0, 'net' => 0, 'received' => 0, 'has_invoice' => false];
+            $accrualRevenue = $billing['has_invoice'] ? $billing['net'] : (float) $p->budget;
+            $projectProfit = $accrualRevenue - (float) $p->total_expense;
 
             $month = $p->start_date ? date('F Y', strtotime($p->start_date)) : 'No Date Provided';
             $sortKey = $p->start_date ? date('Y-m', strtotime($p->start_date)) : '0000-00';
 
             if (!isset($monthlyData[$month])) {
-                $monthlyData[$month] = ['month' => $month, 'sort_key' => $sortKey, 'projects' => [], 'month_budget' => 0, 'month_expense' => 0, 'month_profit' => 0];
+                $monthlyData[$month] = ['month' => $month, 'sort_key' => $sortKey, 'projects' => [], 'month_budget' => 0, 'month_gross_invoiced' => 0, 'month_discount' => 0, 'month_net_invoiced' => 0, 'month_accrual_revenue' => 0, 'month_received' => 0, 'month_expense' => 0, 'month_profit' => 0];
             }
-            $monthlyData[$month]['projects'][] = ['title' => $p->title, 'client' => $p->client_name, 'budget' => (float)$p->budget, 'expense' => (float)$p->total_expense, 'profit' => (float)$p->budget - (float)$p->total_expense, 'status' => $p->status];
+            $monthlyData[$month]['projects'][] = ['title' => $p->title, 'client' => $p->client_name, 'budget' => (float)$p->budget, 'gross_invoiced' => (float) $billing['gross'], 'discount' => (float) $billing['discount'], 'net_invoiced' => (float) $billing['net'], 'has_invoice' => (bool) $billing['has_invoice'], 'accrual_revenue' => $accrualRevenue, 'received' => (float) $billing['received'], 'expense' => (float)$p->total_expense, 'profit' => $projectProfit, 'status' => $p->status];
             $monthlyData[$month]['month_budget'] += (float)$p->budget;
+            $monthlyData[$month]['month_gross_invoiced'] += (float) $billing['gross'];
+            $monthlyData[$month]['month_discount'] += (float) $billing['discount'];
+            $monthlyData[$month]['month_net_invoiced'] += (float) $billing['net'];
+            $monthlyData[$month]['month_accrual_revenue'] += $accrualRevenue;
+            $monthlyData[$month]['month_received'] += (float) $billing['received'];
             $monthlyData[$month]['month_expense'] += (float)$p->total_expense;
-            $monthlyData[$month]['month_profit'] += ((float)$p->budget - (float)$p->total_expense);
+            $monthlyData[$month]['month_profit'] += $projectProfit;
         }
 
         $clientIds = array_filter(array_column($clientsMap, 'client_id'));
@@ -347,7 +387,7 @@ class ReportController extends Controller
 
             if (!empty($filteredInvoiceIds)) {
                 $invoiceStats = DB::table('invoices')->whereIn('id', $filteredInvoiceIds)
-                    ->select('client_id', DB::raw('COUNT(id) as total_invoices'), DB::raw('SUM(grand_total) as total_billed'))
+                    ->select('client_id', DB::raw('COUNT(id) as total_invoices'), DB::raw('SUM(grand_total) as total_billed'), DB::raw('SUM(discount) as total_discount'))
                     ->groupBy('client_id')->get()->keyBy('client_id');
 
                 $paymentStats = DB::table('invoice_payments')
@@ -368,6 +408,7 @@ class ReportController extends Controller
                         $legacy = $legacyAdvanceStats->get($cId) ?? null;
                         $data['total_invoices'] = $inv ? (int)$inv->total_invoices : 0;
                         $data['total_billed']   = $inv ? (float)$inv->total_billed : 0;
+                        $data['total_discount'] = $inv ? (float)$inv->total_discount : 0;
                         $data['total_paid']     = ($pay ? (float)$pay->total_paid : 0)
                             + ($legacy ? (float) $legacy->total_legacy_advance : 0);
                         $data['total_due']      = $data['total_billed'] - $data['total_paid'];
@@ -427,7 +468,19 @@ class ReportController extends Controller
 
         $accrualRevenueQuery = DB::table('invoices')->whereNull('deleted_at')->whereIn('id', $validInvoiceIds);
         $applyPeriod($accrualRevenueQuery, 'invoice_date');
-        $accrualRevenue = (float) $accrualRevenueQuery->sum('grand_total');
+        $invoiceIdsInPeriod = (clone $accrualRevenueQuery)->pluck('id');
+        $grossInvoiced = (float) (clone $accrualRevenueQuery)->selectRaw('COALESCE(SUM(grand_total + discount), 0) as total')->value('total');
+        $allInvoiceDiscount = (float) (clone $accrualRevenueQuery)->sum('discount');
+        $discountsForInvoices = (float) DB::table('invoice_payments')->whereIn('invoice_id', $invoiceIdsInPeriod)->sum('discount_amount');
+        $invoiceDateDiscount = max($allInvoiceDiscount - $discountsForInvoices, 0);
+        $paymentDiscountQuery = DB::table('invoice_payments')
+            ->join('invoices', 'invoice_payments.invoice_id', '=', 'invoices.id')
+            ->whereNull('invoices.deleted_at')
+            ->whereIn('invoices.id', $validInvoiceIds);
+        $applyPeriod($paymentDiscountQuery, 'invoice_payments.payment_date');
+        $paymentDateDiscount = (float) $paymentDiscountQuery->sum('invoice_payments.discount_amount');
+        $accrualDiscount = $invoiceDateDiscount + $paymentDateDiscount;
+        $accrualRevenue = $grossInvoiced - $accrualDiscount;
 
         // 🟢 FIX: Removed whereNull('deleted_at') from tables that don't support soft deletes
         $accrualProjectExpQuery = DB::table('project_expenses');
@@ -473,6 +526,7 @@ class ReportController extends Controller
 
             'net_cash_flow' => $netCashFlow,
             'accrual_revenue' => $accrualRevenue,
+            'accrual_discount' => $accrualDiscount,
             'accrual_project_cost' => $accrualProjectCost,
             'accrual_office_cost' => $accrualOfficeCost,
             'accrual_sample_cost' => $accrualSampleCost,
@@ -554,6 +608,9 @@ class ReportController extends Controller
 
         $transactions = $query->with('transactionable')->latest('transaction_date')->latest('id')->paginate($perPage)->withQueryString();
         $transactions->getCollection()->each(function ($transaction) use ($sources) {
+            $transaction->setAttribute('discount_amount', $transaction->transactionable_type === InvoicePayment::class
+                ? (float) ($transaction->transactionable?->discount_amount ?? 0)
+                : 0);
             foreach ($sources as $label => [$model, $direction]) {
                 if ($transaction->transactionable_type === $model && (!$direction || $transaction->type === $direction)) {
                     if ($model === Expense::class) {
@@ -580,6 +637,7 @@ class ReportController extends Controller
         $dateWisePayments = [];
         $summary = [
             'total_billed' => 0,
+            'total_discount' => 0,
             'total_paid' => 0,
             'total_advance' => 0,
             'gross_advance' => 0,
@@ -614,17 +672,33 @@ class ReportController extends Controller
                         $desc .= " (" . mb_strimwidth($itemNames, 0, 60, '...') . ")";
                     }
 
+                    $invoiceDiscount = (float) ($invoice->discount ?? 0);
+                    $paymentDiscount = (float) $invoice->payments->sum('discount_amount');
+                    $invoiceTimeDiscount = max($invoiceDiscount - $paymentDiscount, 0);
                     $events->push([
                         'date' => $invoice->invoice_date ?? $invoice->created_at->format('Y-m-d'),
                         'created_at' => $invoice->created_at,
                         'type' => 'Invoice',
                         'ref' => $invoice->invoice_number ?? 'INV-' . $invoice->id,
                         'description' => $desc,
-                        'debit' => (float) $invoice->grand_total,
+                        'debit' => (float) $invoice->grand_total + $invoiceDiscount,
                         'credit' => 0,
                         'adjusted' => 0,
                     ]);
-                    $summary['total_billed'] += (float) $invoice->grand_total;
+                    $summary['total_billed'] += (float) $invoice->grand_total + $invoiceDiscount;
+                    $summary['total_discount'] = ($summary['total_discount'] ?? 0) + $invoiceDiscount;
+                    if ($invoiceTimeDiscount > 0) {
+                        $events->push([
+                            'date' => $invoice->invoice_date ?? $invoice->created_at->format('Y-m-d'),
+                            'created_at' => $invoice->created_at,
+                            'type' => 'Discount',
+                            'ref' => $invoice->invoice_number ?? 'INV-' . $invoice->id,
+                            'description' => "Invoice discount applied to " . ($invoice->invoice_number ?? 'invoice'),
+                            'debit' => 0,
+                            'credit' => $invoiceTimeDiscount,
+                            'adjusted' => 0,
+                        ]);
+                    }
 
                     $legacyAdvance = (float) ($invoice->getRawOriginal('advance_used') ?? 0);
                     if ($legacyAdvance > 0) {
@@ -678,6 +752,20 @@ class ReportController extends Controller
 
                         $amt = (float) $payment->amount;
                         $summary['total_paid'] += $amt;
+                        $paymentDiscountAmount = (float) ($payment->discount_amount ?? 0);
+                        if ($paymentDiscountAmount > 0) {
+                            $events->push([
+                                'date' => $payDate,
+                                'created_at' => $payment->created_at,
+                                'type' => 'Discount',
+                                'ref' => $invRef,
+                                'method' => 'Payment Discount',
+                                'description' => "Discount applied while receiving payment for {$invRef}",
+                                'debit' => 0,
+                                'credit' => $paymentDiscountAmount,
+                                'adjusted' => 0,
+                            ]);
+                        }
 
                         if ($isAdvanceAdjust) {
                             // Internal adjustment from Client Advance wallet (already credited when advance was received)
@@ -717,11 +805,13 @@ class ReportController extends Controller
                                 ];
                             }
                             $paymentByDate[$payDate]['total_amount'] += $amt;
+                            $paymentByDate[$payDate]['total_discount'] = ($paymentByDate[$payDate]['total_discount'] ?? 0) + $paymentDiscountAmount;
                             $paymentByDate[$payDate]['cash_bank_amount'] += $amt;
                             $paymentByDate[$payDate]['items'][] = [
                                 'type' => 'Invoice',
                                 'ref' => $invRef,
                                 'amount' => $amt,
+                                'discount' => $paymentDiscountAmount,
                                 'method' => $methodLabel,
                                 'note' => $payment->note,
                             ];
@@ -803,7 +893,7 @@ class ReportController extends Controller
                     $balance += $item['debit'];
                     $balance -= $item['credit'];
                     $item['balance'] = $balance;
-                    $item['date_group'] = ($item['credit'] > 0 && isset($paymentByDate[$item['date']]))
+                    $item['date_group'] = ($item['credit'] > 0 && $item['type'] !== 'Discount' && isset($paymentByDate[$item['date']]))
                         ? $paymentByDate[$item['date']]
                         : null;
                     $ledger[] = $item;
@@ -836,6 +926,11 @@ class ReportController extends Controller
                     ->whereColumn('client_id', 'clients.id')
                     ->whereNull('deleted_at')
                     ->selectRaw('COALESCE(SUM(grand_total), 0)'),
+
+                'total_discount' => DB::table('invoices')
+                    ->whereColumn('client_id', 'clients.id')
+                    ->whereNull('deleted_at')
+                    ->selectRaw('COALESCE(SUM(discount), 0)'),
 
                 'total_paid' => DB::table('invoice_payments')
                     ->join('invoices', 'invoice_payments.invoice_id', '=', 'invoices.id')
@@ -875,6 +970,7 @@ class ReportController extends Controller
             $paid = (float) $client->total_paid + (float) $client->legacy_advance;
             return max($invoiced - $paid, 0);
         });
+        $grandTotalDiscount = (float) $allClients->sum('total_discount');
 
         $grandTotalAdvance = $allClients->sum(function ($client) {
             $advance = (float) $client->total_advance;
@@ -928,6 +1024,7 @@ class ReportController extends Controller
             'filters' => $request->only('search', 'per_page'),
             'grandTotalDue' => $grandTotalNetDue, // The true net market receivable
             'grandTotalInvoiceDue' => $grandTotalInvoiceDue,
+            'grandTotalDiscount' => $grandTotalDiscount,
             'grandTotalAdvance' => $grandTotalAdvance,
             'grandTotalNetDue' => $grandTotalNetDue,
         ]);
@@ -1616,6 +1713,7 @@ class ReportController extends Controller
                 'invoices.invoice_number',
                 'invoices.sub_total',
                 'invoices.grand_total',
+                'invoices.discount',
                 'invoices.advance_used'
             )
             ->get();
@@ -1632,21 +1730,29 @@ class ReportController extends Controller
             $pid = $row->project_id;
             if (!isset($billingByProject[$pid])) {
                 $billingByProject[$pid] = [
+                    'gross_invoiced' => 0,
                     'invoiced' => 0,
+                    'discount' => 0,
                     'collected' => 0,
+                    'has_invoice' => true,
                     'invoices' => [],
                 ];
             }
             $subTotal = (float) $row->sub_total;
             $grandTotal = (float) $row->grand_total;
+            $invoiceDiscount = (float) ($row->discount ?? 0);
             $itemTotal = (float) $row->item_total;
             $invPaid = (float) ($invoicePaymentsMap[$row->invoice_id] ?? 0);
 
             $ratio = $subTotal > 0 ? ($itemTotal / $subTotal) : 1;
-            $effectiveBilled = round($grandTotal * $ratio, 2);
+            $effectiveGrossBilled = round(($grandTotal + $invoiceDiscount) * $ratio, 2);
+            $effectiveDiscount = round($invoiceDiscount * $ratio, 2);
+            $effectiveBilled = max($effectiveGrossBilled - $effectiveDiscount, 0);
             $effectiveCollected = round(min($invPaid + (float) $row->advance_used, $grandTotal) * $ratio, 2);
 
+            $billingByProject[$pid]['gross_invoiced'] += $effectiveGrossBilled;
             $billingByProject[$pid]['invoiced'] += $effectiveBilled;
+            $billingByProject[$pid]['discount'] += $effectiveDiscount;
             $billingByProject[$pid]['collected'] += $effectiveCollected;
             if (!in_array($row->invoice_number, $billingByProject[$pid]['invoices'])) {
                 $billingByProject[$pid]['invoices'][] = $row->invoice_number;
@@ -1658,6 +1764,8 @@ class ReportController extends Controller
             'total_projects' => $projects->count(),
             'total_budget' => 0,
             'total_invoiced' => 0,
+            'total_gross_invoiced' => 0,
+            'total_discount' => 0,
             'total_collected' => 0,
             'total_receivable' => 0,
             'total_expense' => 0,
@@ -1669,10 +1777,12 @@ class ReportController extends Controller
 
         foreach ($projects as $project) {
             $budget = (float) ($project->budget ?? 0);
-            $billInfo = $billingByProject[$project->id] ?? ['invoiced' => 0, 'collected' => 0, 'invoices' => []];
+            $billInfo = $billingByProject[$project->id] ?? ['gross_invoiced' => 0, 'invoiced' => 0, 'discount' => 0, 'collected' => 0, 'has_invoice' => false, 'invoices' => []];
             $expInfo = $expensesByProject->get($project->id);
 
             $invoiced = (float) $billInfo['invoiced'];
+            $grossInvoiced = (float) $billInfo['gross_invoiced'];
+            $discount = (float) $billInfo['discount'];
             $collected = (float) $billInfo['collected'];
             $receivable = max(0, $invoiced - $collected);
 
@@ -1682,13 +1792,16 @@ class ReportController extends Controller
             $expenseCount = $expInfo ? (int) $expInfo->expense_count : 0;
 
             // Revenue base: use invoiced amount if billed, otherwise budget for projected profit
-            $revenueBase = $invoiced > 0 ? $invoiced : $budget;
+            $isBilled = (bool) $billInfo['has_invoice'];
+            $revenueBase = $isBilled ? $invoiced : $budget;
             $netProfit = $revenueBase - $totalExpense;
             $cashProfit = $collected - $paidExpense;
             $margin = $revenueBase > 0 ? round(($netProfit / $revenueBase) * 100, 1) : 0;
 
             $summary['total_budget'] += $budget;
             $summary['total_invoiced'] += $invoiced;
+            $summary['total_gross_invoiced'] += $grossInvoiced;
+            $summary['total_discount'] += $discount;
             $summary['total_collected'] += $collected;
             $summary['total_receivable'] += $receivable;
             $summary['total_expense'] += $totalExpense;
@@ -1706,7 +1819,9 @@ class ReportController extends Controller
                 'status' => $project->status,
                 'budget' => $budget,
                 'invoiced' => $invoiced,
-                'is_billed' => $invoiced > 0,
+                'gross_invoiced' => $grossInvoiced,
+                'discount' => $discount,
+                'is_billed' => $isBilled,
                 'invoices' => $billInfo['invoices'],
                 'collected' => $collected,
                 'receivable' => $receivable,

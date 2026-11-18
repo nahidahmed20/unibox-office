@@ -57,7 +57,7 @@ const selectStyles = {
     })
 };
 
-export default function Index({ payments = {}, invoices = [], accounts = [], clients = [], years = [], totalAmount = 0, thisMonthReceived = 0, filters = {} }) {
+export default function Index({ payments = {}, invoices = [], accounts = [], clients = [], years = [], totalAmount = 0, totalDiscountOverall = 0, thisMonthReceived = 0, thisMonthDiscount = 0, filters = {} }) {
     const { auth, errors: serverErrors } = usePage().props;
     const isSuperAdmin = auth?.roles?.includes('Super Admin') || auth?.roles?.includes('super-admin');
     const permissions = auth?.permissions || [];
@@ -135,9 +135,9 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
 
     const exportHeaders = useMemo(() => {
         if (viewMode === 'date_wise') {
-            return ['Date', 'Client', 'Entries', 'Methods', 'Invoices Breakdown', 'Total Paid (৳)'];
+            return ['Date', 'Client', 'Entries', 'Methods', 'Invoices Breakdown', 'Total Paid (৳)', 'Discount Given (৳)'];
         }
-        return ['SL', 'Payment Date', 'Invoice No', 'Client', 'Method / Account', 'Note', 'Amount (৳)'];
+        return ['SL', 'Payment Date', 'Invoice No', 'Client', 'Method / Account', 'Note', 'Amount (৳)', 'Discount (৳)'];
     }, [viewMode]);
 
     const exportRows = useMemo(() => {
@@ -147,8 +147,9 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                 g.client?.name || 'N/A',
                 g.items.length,
                 g.methods.join(', '),
-                g.items.map(i => `${i.invoice?.invoice_number || 'Inv'}: ${parseFloat(i.amount).toFixed(2)}`).join(' | '),
-                parseFloat(g.total_amount).toFixed(2)
+                g.items.map(i => `${i.invoice?.invoice_number || 'Inv'}: Paid ${parseFloat(i.amount).toFixed(2)}, Discount ${parseFloat(i.discount_amount || 0).toFixed(2)}`).join(' | '),
+                parseFloat(g.total_amount).toFixed(2),
+                parseFloat(g.total_discount).toFixed(2)
             ]);
         }
         return paymentList.map((p, idx) => [
@@ -158,7 +159,8 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
             p.invoice?.client?.name || 'N/A',
             p.method === 'Client Advance' ? 'Client Advance' : (p.account?.name || p.method || 'Account'),
             p.note || '',
-            parseFloat(p.amount || 0).toFixed(2)
+            parseFloat(p.amount || 0).toFixed(2),
+            parseFloat(p.discount_amount || 0).toFixed(2)
         ]);
     }, [viewMode, dateWiseGroups, paymentList]);
 
@@ -293,6 +295,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                         <tr><td colspan="2"><strong>Against Invoice Ref:</strong> ${payment.invoice?.invoice_number || 'N/A'}</td></tr>
                         <tr><td colspan="2"><strong>Payment Mode:</strong> ${payment.account?.name || payment.method}</td></tr>
                         <tr><td colspan="2"><strong>Amount in Words:</strong> <span class="words">${numberToWords(payment.amount)}</span></td></tr>
+                        ${Number(payment.discount_amount) > 0 ? `<tr><td colspan="2"><strong>Discount Given:</strong> TK. ${Number(payment.discount_amount).toLocaleString('en-IN')}</td></tr>` : ''}
                         ${payment.note ? `<tr><td colspan="2"><strong>Notes:</strong> ${payment.note}</td></tr>` : ''}
                     </table>
                 </div>
@@ -309,7 +312,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
         const client = group.client;
         const receiptNo = group.items.map(i => String(i.id).padStart(3, '0')).join('/');
         const invoiceBreakdown = group.items
-            .map(i => `${i.invoice?.invoice_number || 'INV'} (TK. ${Number(i.amount).toLocaleString('en-IN')})`)
+            .map(i => `${i.invoice?.invoice_number || 'INV'} (Paid TK. ${Number(i.amount).toLocaleString('en-IN')}${Number(i.discount_amount) > 0 ? `, Discount TK. ${Number(i.discount_amount).toLocaleString('en-IN')}` : ''})`)
             .join(', ');
         const printWindow = window.open('', '_blank');
         const receiptHTML = (copyType) => `
@@ -327,6 +330,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                         <tr><td colspan="2"><strong>Against Invoices (${group.items.length}):</strong> ${invoiceBreakdown}</td></tr>
                         <tr><td colspan="2"><strong>Payment Mode:</strong> ${group.methods.join(', ')}</td></tr>
                         <tr><td colspan="2"><strong>Amount in Words:</strong> <span class="words">${numberToWords(group.total_amount)}</span></td></tr>
+                        ${group.total_discount > 0 ? `<tr><td colspan="2"><strong>Total Discount Given:</strong> TK. ${Number(group.total_discount).toLocaleString('en-IN')}</td></tr>` : ''}
                         ${group.notes.length > 0 ? `<tr><td colspan="2"><strong>Notes:</strong> ${group.notes.join(' | ')}</td></tr>` : ''}
                     </table>
                 </div>
@@ -495,7 +499,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                         <p className="text-[14.5px] font-medium text-slate-500 mt-2 max-w-lg">Track received payments, apply advances, and manage client billing natively.</p>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full lg:w-auto">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full lg:w-auto">
                         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 px-6 py-6 shadow-lg shadow-teal-500/20 border border-teal-400 text-white min-w-[240px] group hover:-translate-y-1 transition-all duration-300">
                             <div className="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-white/10 blur-2xl group-hover:bg-white/20 transition-colors"></div>
                             <div className="flex items-center gap-5 relative z-10">
@@ -511,6 +515,13 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                             </div>
                         </div>
 
+                        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 px-6 py-6 shadow-lg shadow-amber-500/20 border border-amber-400 text-white min-w-[220px]">
+                            <div className="flex items-center gap-5 relative z-10">
+                                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white/20 border border-white/30"><i className="fa-solid fa-tag text-2xl"></i></div>
+                                <div><p className="text-[11.5px] font-bold uppercase tracking-wider text-amber-100">Discount Given</p><h3 className="text-[24px] font-black tracking-tight mt-0.5 tabular-nums"><Taka className="text-[18px] text-amber-200 mr-1" />{Number(totalDiscountOverall || 0).toLocaleString('en-IN')}</h3></div>
+                            </div>
+                        </div>
+
                         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 px-6 py-6 shadow-lg shadow-blue-500/20 border border-blue-400 text-white min-w-[240px] group hover:-translate-y-1 transition-all duration-300">
                             <div className="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-white/10 blur-2xl group-hover:bg-white/20 transition-colors"></div>
                             <div className="flex items-center gap-5 relative z-10">
@@ -522,6 +533,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                     <h3 className="text-[24px] font-black tracking-tight mt-0.5 tabular-nums flex items-center">
                                         <Taka className="text-[18px] text-blue-200 mr-1" />{(Number(thisMonthReceived) || 0).toLocaleString('en-IN')}
                                     </h3>
+                                    <p className="mt-1 text-[11px] font-bold text-blue-100">Discount: ৳{Number(thisMonthDiscount || 0).toLocaleString('en-IN')}</p>
                                 </div>
                             </div>
                         </div>
@@ -862,7 +874,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                         </td>
                                         <td className="px-6 py-4">
                                             <div className="font-bold text-indigo-600 text-[14.5px] mb-1.5">{payment.invoice?.invoice_number || "N/A"}</div>
-                                            {Number(payment.discount_amount) > 0 && <span className="text-[10.5px] font-bold uppercase tracking-wider bg-amber-50 text-amber-600 border border-amber-100 px-2 py-0.5 rounded-md shadow-sm">Includes Discount</span>}
+                                            {Number(payment.discount_amount) > 0 && <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-md shadow-sm"><i className="fa-solid fa-tag"></i> Discount: <Taka className="text-[10px]" />{Number(payment.discount_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>}
                                         </td>
                                         <td className="px-6 py-4">
                                             <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-bold shadow-sm
@@ -1041,7 +1053,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                                                             <div className="mt-5 pt-4 border-t border-indigo-100 grid grid-cols-2 gap-4 animate-[fadeIn_0.2s_ease-out]">
                                                                                 {/* Discount Input */}
                                                                                 <div>
-                                                                                    <label className="block text-[11.5px] font-bold text-amber-600 uppercase tracking-wider mb-1.5">Discount</label>
+                                                                                    <label className="block text-[11.5px] font-bold text-amber-600 uppercase tracking-wider mb-1.5">Discount Given</label>
                                                                                     <div className="relative">
                                                                                         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-500 font-bold">৳</span>
                                                                                         <input
@@ -1051,6 +1063,10 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                                                                             className="w-full rounded-xl border border-amber-200 bg-white pl-8 pr-3 py-2.5 text-[14px] font-bold text-amber-800 focus:ring-4 focus:ring-amber-500/10 focus:border-amber-500 shadow-sm transition-all placeholder:text-amber-300"
                                                                                             placeholder="0.00"
                                                                                         />
+                                                                                    </div>
+                                                                                    <div className="mt-2 flex gap-1.5">
+                                                                                        {[5, 10].map(percent => <button key={percent} type="button" onClick={() => handleInvoiceChange(inv.id, 'discount', (Number(inv.due_amount) * percent / 100).toFixed(2))} className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-100">{percent}%</button>)}
+                                                                                        <button type="button" onClick={() => handleInvoiceChange(inv.id, 'discount', Number(inv.due_amount).toFixed(2))} className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-amber-100">Full due</button>
                                                                                     </div>
                                                                                 </div>
 
@@ -1067,6 +1083,21 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                                                                             placeholder="0.00"
                                                                                         />
                                                                                     </div>
+                                                                                    {Number(rowData.pay_amount || 0) > 0 && Number(inv.due_amount) - Number(rowData.pay_amount || 0) > 0.01 && (
+                                                                                        <div className="mt-2.5">
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={() => handleInvoiceChange(inv.id, 'discount', (Number(inv.due_amount) - Number(rowData.pay_amount || 0)).toFixed(2))}
+                                                                                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-extrabold text-amber-800 transition hover:border-amber-300 hover:bg-amber-100"
+                                                                                            >
+                                                                                                <i className="fa-solid fa-wand-magic-sparkles"></i>
+                                                                                                Make remaining due discount · ৳{(Number(inv.due_amount) - Number(rowData.pay_amount || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                                                                            </button>
+                                                                                            <p className="mt-1 text-[10.5px] font-semibold text-slate-500">
+                                                                                                Received ৳{Number(rowData.pay_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })} + discount = due ৳{Number(inv.due_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                                                                            </p>
+                                                                                        </div>
+                                                                                    )}
                                                                                 </div>
                                                                             </div>
                                                                         )}

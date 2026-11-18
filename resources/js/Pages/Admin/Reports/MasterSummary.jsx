@@ -6,7 +6,7 @@ const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
 );
 
-export default function MasterSummary({ filters, accounts, clientDues, vendorDues, clientAdvances, vendorAdvances, staffAdvances, projectExpensesTotal, projectValueTotal, officeExpensesTotal, sampleExpensesTotal = 0, payrollTotal }) {
+export default function MasterSummary({ filters, accounts, clientDues, vendorDues, clientAdvances, vendorAdvances, staffAdvances, projectExpensesTotal, projectValueTotal, projectDiscountTotal = 0, officeExpensesTotal, sampleExpensesTotal = 0, payrollTotal }) {
     const [startDate, setStartDate] = useState(filters?.start_date || '');
     const [endDate, setEndDate] = useState(filters?.end_date || '');
 
@@ -210,6 +210,7 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                                 <div>
                                     <p className="text-[13px] font-bold text-gray-400 mb-1">Project Value (Invoiced)</p>
                                     <div className="text-[24px] font-black text-emerald-400 tabular-nums"><Taka className="text-[16px]"/>{Number(projectValueTotal).toLocaleString('en-IN')}</div>
+                                    {Number(projectDiscountTotal) > 0 && <div className="mt-1 text-[11px] font-bold text-amber-300">Discount given: <Taka className="text-[10px]"/>{Number(projectDiscountTotal).toLocaleString('en-IN')}</div>}
                                 </div>
 
                                 <div>

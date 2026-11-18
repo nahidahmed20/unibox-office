@@ -29,7 +29,9 @@ class InvoicePaymentController extends Controller
         if ($request->filled('date_to')) $query->whereDate('payment_date', '<=', $request->date_to);
 
         $totalAmount = (clone $query)->sum('amount');
+        $totalDiscount = (clone $query)->sum('discount_amount');
         $thisMonthReceived = (clone $query)->whereMonth('payment_date', now()->month)->whereYear('payment_date', now()->year)->sum('amount');
+        $thisMonthDiscount = (clone $query)->whereMonth('payment_date', now()->month)->whereYear('payment_date', now()->year)->sum('discount_amount');
 
         $count = (clone $query)->count();
         $perPage = $request->input('per_page') === 'all' ? max($count, 1) : \App\Support\Pagination::perPage($request, $query);
@@ -58,7 +60,9 @@ class InvoicePaymentController extends Controller
             'years' => InvoicePayment::select('payment_date')->distinct()->pluck('payment_date')
                 ->map(fn ($date) => (int) substr($date, 0, 4))->unique()->sortDesc()->values(),
             'totalAmount' => $totalAmount,
+            'totalDiscountOverall' => $totalDiscount,
             'thisMonthReceived' => $thisMonthReceived,
+            'thisMonthDiscount' => $thisMonthDiscount,
             'filters' => $request->only(['search', 'per_page', 'client_id', 'account_id', 'year', 'date_from', 'date_to']),
         ]);
     }
@@ -228,8 +232,8 @@ class InvoicePaymentController extends Controller
     public function update(Request $request, $id)
     {
         $payment = InvoicePayment::findOrFail($id);
-        if ($payment->method === 'Client Advance' || $payment->method === 'Discount Only') {
-            return back()->withErrors(['error' => 'Delete this specialized payment to restore it, then enter it again.']);
+        if ($payment->method === 'Client Advance' || $payment->method === 'Discount Only' || (float) $payment->discount_amount > 0) {
+            return back()->withErrors(['error' => 'This payment includes an advance or discount adjustment. Delete it to restore the invoice, then enter it again.']);
         }
         $data = $request->validate(['invoice_id' => 'required|exists:invoices,id', 'account_id' => 'required|exists:accounts,id', 'amount' => 'required|numeric|min:0.01', 'payment_date' => 'required|date', 'note' => 'nullable|string']);
         $targetInvoice = Invoice::withSum('payments', 'amount')->findOrFail($data['invoice_id']);

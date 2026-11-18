@@ -64,8 +64,8 @@ export default function Edit({ expense, projects = [], categories = [], accounts
     const vendorWallet = selectedVendor ? Number(selectedVendor.wallet_balance || 0) : 0;
 
     const actualExpensePaid = Math.min(paid, bill);
-    const walletDeduction = data.pay_type === 'wallet' ? actualExpensePaid : Math.min(actualExpensePaid, vendorWallet);
-    const cashDeduction = data.pay_type === 'wallet' ? 0 : Math.max(paid - walletDeduction, 0);
+    const walletDeduction = data.pay_type === 'wallet' ? actualExpensePaid : 0;
+    const cashDeduction = data.pay_type === 'wallet' ? Math.max(paid - actualExpensePaid, 0) : paid;
 
     const getStatus = () => {
         if (bill > 0 && paid >= bill) return { label: 'PAID', bg: 'bg-emerald-500/10 text-emerald-700 border-emerald-300' };
@@ -187,7 +187,12 @@ export default function Edit({ expense, projects = [], categories = [], accounts
         e.preventDefault();
 
         if (bill <= 0) return Swal.fire("Required", "Enter a valid total bill amount.", "warning");
-        if (cashDeduction > 0) {
+        if (data.pay_type === 'wallet') {
+            if (!data.vendor_id) return Swal.fire("Vendor Required", "Select the vendor whose advance wallet will pay this expense.", "warning");
+            if (vendorWallet < actualExpensePaid) return Swal.fire("Insufficient Vendor Balance", "The selected vendor's wallet does not have enough advance balance for this payment.", "warning");
+            if (overpaymentAmount > 0) return Swal.fire("Invalid Wallet Payment", "A vendor wallet cannot be used for an amount above the bill total.", "warning");
+        }
+        if (cashDeduction + Number(data.bank_charge || 0) > 0) {
             if (data.pay_type === 'account' && !data.account_id) return Swal.fire("Account Required", "Select an account to pay from.", "warning");
             if (data.pay_type === 'advance' && !data.advance_user_id) return Swal.fire("User Required", "Select whose advance balance this should be paid from.", "warning");
         }

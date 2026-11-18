@@ -41,9 +41,9 @@ export default function ClientLedger({ clients = [], ledger = [], dateWisePaymen
 
     const exportHeaders = useMemo(() => {
         if (activeTab === 'date_wise_payments') {
-            return ['Date', 'Payment Mode', 'Entries', 'Invoices Breakdown', 'Notes', 'Total Paid on Date (৳)'];
+            return ['Date', 'Payment Mode', 'Entries', 'Invoices Breakdown', 'Notes', 'Total Paid on Date (৳)', 'Discount Given (৳)'];
         }
-        return ['Date', 'Transaction Type', 'Reference', 'Description', 'Debit (Bill ৳)', 'Credit (Paid ৳)', 'Running Balance (৳)'];
+        return ['Date', 'Transaction Type', 'Reference', 'Description', 'Debit (Gross Bill ৳)', 'Credit (Paid / Discount ৳)', 'Running Balance (৳)'];
     }, [activeTab]);
 
     const exportRows = useMemo(() => {
@@ -56,7 +56,8 @@ export default function ClientLedger({ clients = [], ledger = [], dateWisePaymen
                     g.items.length,
                     breakdown,
                     (g.notes || []).join(' | '),
-                    parseFloat(g.total_amount || 0).toFixed(2)
+                    parseFloat(g.total_amount || 0).toFixed(2),
+                    parseFloat(g.total_discount || 0).toFixed(2)
                 ];
             });
         }
@@ -127,6 +128,7 @@ export default function ClientLedger({ clients = [], ledger = [], dateWisePaymen
                         </div>
                         <div class="summary-box">
                             <div class="summary-row"><span>Total Billed (Dr):</span> <span>TK. ${Number(summary.total_billed).toLocaleString('en-IN')}</span></div>
+                            <div class="summary-row"><span>Total Discount:</span> <span>TK. ${Number(summary.total_discount || 0).toLocaleString('en-IN')}</span></div>
                             <div class="summary-row"><span>Total Received (Cr):</span> <span>TK. ${Number(summary.total_paid + summary.total_advance).toLocaleString('en-IN')}</span></div>
                             <div class="summary-row total"><span>Net Due Balance:</span> <span>TK. ${Number(summary.net_due).toLocaleString('en-IN')}</span></div>
                         </div>
@@ -168,6 +170,7 @@ export default function ClientLedger({ clients = [], ledger = [], dateWisePaymen
     };
 
     const grandTotalDateWise = dateWisePayments.reduce((sum, g) => sum + Number(g.total_amount || 0), 0);
+    const grandDiscountDateWise = dateWisePayments.reduce((sum, g) => sum + Number(g.total_discount || 0), 0);
 
     return (
         <AdminLayout>
@@ -266,7 +269,7 @@ export default function ClientLedger({ clients = [], ledger = [], dateWisePaymen
 
                     {/* Summary Cards */}
                     {clientInfo && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 px-6 py-6 bg-white border-b border-gray-100 no-print">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 px-6 py-6 bg-white border-b border-gray-100 no-print">
                             {/* Card 1: Total Billed */}
                             <div className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-white to-blue-50/50 p-5 shadow-sm transition-shadow hover:shadow-md">
                                 <div className="flex items-center gap-3 mb-2.5">
@@ -278,6 +281,11 @@ export default function ClientLedger({ clients = [], ledger = [], dateWisePaymen
                                 <div className="text-[22px] font-black text-blue-800 tabular-nums tracking-tight">
                                     <Taka className="text-[18px]" />{Number(summary.total_billed).toLocaleString('en-IN')}
                                 </div>
+                            </div>
+
+                            <div className="relative overflow-hidden rounded-2xl border border-amber-100 bg-gradient-to-br from-white to-amber-50/50 p-5 shadow-sm">
+                                <div className="flex items-center gap-3 mb-2.5"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm"><i className="fa-solid fa-tag text-[15px]"></i></div><span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Discount Given</span></div>
+                                <div className="text-[22px] font-black text-amber-800 tabular-nums tracking-tight"><Taka className="text-[18px]" />{Number(summary.total_discount || 0).toLocaleString('en-IN')}</div>
                             </div>
 
                             {/* Card 2: Total Received */}
@@ -392,6 +400,7 @@ export default function ClientLedger({ clients = [], ledger = [], dateWisePaymen
                                                         <span className="block text-[10.5px] font-bold text-emerald-600">
                                                             Total paid on date
                                                         </span>
+                                                        {Number(group.total_discount || 0) > 0 && <span className="block text-[10.5px] font-bold text-amber-700">Discount: ৳{Number(group.total_discount).toLocaleString('en-IN')}</span>}
                                                     </td>
                                                 </tr>
                                             ))}
@@ -401,6 +410,7 @@ export default function ClientLedger({ clients = [], ledger = [], dateWisePaymen
                                                 </td>
                                                 <td className="px-6 py-4 text-right text-[18px] text-emerald-400 tabular-nums">
                                                     <Taka className="text-[16px]" />{Number(grandTotalDateWise).toLocaleString('en-IN')}
+                                                    {grandDiscountDateWise > 0 && <div className="text-[10px] text-amber-300">Discount: ৳{Number(grandDiscountDateWise).toLocaleString('en-IN')}</div>}
                                                 </td>
                                             </tr>
                                         </>

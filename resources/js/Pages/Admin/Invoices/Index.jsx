@@ -140,11 +140,11 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
 
     const handleCopy = () => {
         if (!invoices.data.length) return Swal.fire("Empty!", "No data to copy", "warning");
-        const header = "SL\tINV #\tClient\tDate\tGrand Total\tPaid\tDue\tStatus\n";
+        const header = "SL\tINV #\tClient\tDate\tGrand Total\tDiscount\tPaid\tDue\tStatus\n";
         const text = invoices.data.map((inv, idx) => {
             const paid = getInvoicePaidAmount(inv);
             const due = getInvoiceDueAmount(inv);
-            return `${idx + 1}\t${inv.invoice_number}\t${inv.client?.company_name || inv.client?.name}\t${inv.invoice_date}\t${inv.grand_total}\t${paid}\t${due}\t${inv.status}`;
+            return `${idx + 1}\t${inv.invoice_number}\t${inv.client?.company_name || inv.client?.name}\t${inv.invoice_date}\t${inv.grand_total}\t${inv.discount || 0}\t${paid}\t${due}\t${inv.status}`;
         }).join("\n");
         navigator.clipboard.writeText(header + text);
         Swal.fire({ icon: "success", title: "Copied!", timer: 1200, showConfirmButton: false, toast: true, position: 'top-end' });
@@ -152,11 +152,11 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
 
     const handleExportCSV = () => {
         if (!invoices.data.length) return Swal.fire("Empty!", "No data to export", "warning");
-        const headers = ["SL,INV #,Client,Date,Grand Total,Paid,Due,Status\n"];
+        const headers = ["SL,INV #,Client,Date,Grand Total,Discount,Paid,Due,Status\n"];
         const rows = invoices.data.map((inv, idx) => {
             const paid = getInvoicePaidAmount(inv);
             const due = getInvoiceDueAmount(inv);
-            return `"${idx + 1}","${inv.invoice_number}","${inv.client?.company_name || inv.client?.name}","${inv.invoice_date}","${inv.grand_total}","${paid}","${due}","${inv.status}"`;
+            return `"${idx + 1}","${inv.invoice_number}","${inv.client?.company_name || inv.client?.name}","${inv.invoice_date}","${inv.grand_total}","${inv.discount || 0}","${paid}","${due}","${inv.status}"`;
         });
         const blob = new Blob([headers + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
         const link = document.createElement("a");
@@ -242,7 +242,7 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                     )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div className="group relative flex min-w-0 items-center gap-4 overflow-hidden rounded-2xl border border-blue-100 bg-white px-5 py-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md">
                         <div className="absolute inset-y-0 left-0 w-1 bg-blue-500"></div>
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100">
@@ -254,6 +254,12 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                                 <Taka className="mr-1 text-[16px] text-blue-500" />{fmt(totals.grand_total)}
                             </h3>
                         </div>
+                    </div>
+
+                    <div className="group relative flex min-w-0 items-center gap-4 overflow-hidden rounded-2xl border border-amber-100 bg-white px-5 py-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-md">
+                        <div className="absolute inset-y-0 left-0 w-1 bg-amber-500"></div>
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600"><i className="fa-solid fa-tag text-[19px]"></i></div>
+                        <div className="min-w-0"><p className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-slate-500">Discount given</p><h3 className="mt-1 flex items-center text-[25px] font-black leading-none tracking-tight text-slate-900 tabular-nums"><Taka className="mr-1 text-[16px] text-amber-500" />{fmt(totals.discount)}</h3></div>
                     </div>
 
                     <div className="group relative flex min-w-0 items-center gap-4 overflow-hidden rounded-2xl border border-emerald-100 bg-white px-5 py-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md">
@@ -335,7 +341,7 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                             </div>
                         </div>
                         <TableExportButtons
-                            headers={['INV #', 'Client', 'Invoice Date', 'Grand Total (BDT)', 'Paid (BDT)', 'Due (BDT)', 'Status']}
+                            headers={['INV #', 'Client', 'Invoice Date', 'Grand Total (BDT)', 'Discount (BDT)', 'Paid (BDT)', 'Due (BDT)', 'Status']}
                             rows={(invoices.data || []).map(inv => {
                                 const paid = getInvoicePaidAmount(inv);
                                 const due = getInvoiceDueAmount(inv);
@@ -344,6 +350,7 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                                     inv.client?.company_name || inv.client?.name || '',
                                     inv.invoice_date,
                                     Number(inv.grand_total || 0).toFixed(2),
+                                    Number(inv.discount || 0).toFixed(2),
                                     paid.toFixed(2),
                                     due.toFixed(2),
                                     (inv.status || '').toUpperCase()
@@ -358,6 +365,7 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                                     "Client": inv.client?.company_name || inv.client?.name || '',
                                     "Date": inv.invoice_date,
                                     "Grand Total (BDT)": Number(inv.grand_total || 0),
+                                    "Discount (BDT)": Number(inv.discount || 0),
                                     "Paid (BDT)": paid,
                                     "Due (BDT)": due,
                                     "Status": (inv.status || '').toUpperCase()
@@ -469,6 +477,7 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                                     <th className="px-6 py-4">Invoice Info</th>
                                     <th className="px-6 py-4 w-[25%]">Client & Projects</th>
                                     <th className="px-6 py-4 text-right">Total Billed</th>
+                                    <th className="px-6 py-4 text-right text-amber-700">Discount</th>
                                     <th className="px-6 py-4 text-right">Paid</th>
                                     <th className="px-6 py-4 text-right">Due</th>
                                     <th className="px-6 py-4 text-center">Status</th>
@@ -524,6 +533,8 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                                             <td className="px-6 py-4 text-right group-hover:bg-slate-50/50 transition-colors">
                                                 <span className="text-[14.5px] font-semibold tabular-nums text-slate-800 flex items-center justify-end"><Taka className="text-[12px] mr-1 text-slate-400"/>{fmt(inv.grand_total)}</span>
                                             </td>
+
+                                            <td className="px-6 py-4 text-right tabular-nums font-bold text-amber-700">{Number(inv.discount || 0) > 0 ? <><Taka className="text-[12px]" />{fmt(inv.discount)}</> : <span className="text-slate-300">-</span>}</td>
 
                                             <td className="px-6 py-4 text-right bg-slate-50/30 group-hover:bg-slate-50/80 transition-colors border-l border-slate-50">
                                                 {totalPaid > 0 ? (

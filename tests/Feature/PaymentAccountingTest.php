@@ -365,6 +365,83 @@ class PaymentAccountingTest extends TestCase
         $this->assertEquals(10000, $this->account->fresh()->current_balance);
     }
 
+    public function test_project_expense_can_be_paid_from_vendor_wallet_without_an_account(): void
+    {
+        $this->staff->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Super Admin', 'web'));
+        $vendor = Vendor::create(['name' => 'Printer', 'wallet_balance' => 1200]);
+
+        $this->post(route('admin.project-expenses.store'), $this->expenseData([
+            'vendor_id' => $vendor->id,
+            'paid_amount' => 1000,
+            'bank_charge' => 0,
+            'pay_type' => 'wallet',
+            'account_id' => null,
+            'advance_user_id' => null,
+        ]))->assertSessionHasNoErrors();
+
+        $expense = ProjectExpense::firstOrFail();
+        $this->assertNull($expense->account_id);
+        $this->assertNull($expense->advance_user_id);
+        $this->assertEquals(200, $vendor->fresh()->wallet_balance);
+        $this->assertEquals(10000, $this->account->fresh()->current_balance);
+        $this->assertDatabaseCount('transactions', 0);
+
+        $this->put(route('admin.project-expenses.update', $expense), $this->expenseData([
+            'vendor_id' => $vendor->id,
+            'paid_amount' => 900,
+            'bank_charge' => 0,
+            'pay_type' => 'wallet',
+            'account_id' => null,
+            'advance_user_id' => null,
+        ]))->assertSessionHasNoErrors();
+
+        $this->assertEquals(300, $vendor->fresh()->wallet_balance);
+        $this->assertEquals(10000, $this->account->fresh()->current_balance);
+    }
+
+    public function test_project_expense_uses_staff_advance_instead_of_vendor_wallet_when_selected(): void
+    {
+        $this->staff->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Super Admin', 'web'));
+        $advance = $this->advance(1500);
+        $vendor = Vendor::create(['name' => 'Printer', 'wallet_balance' => 1200]);
+
+        $this->post(route('admin.project-expenses.store'), $this->expenseData([
+            'vendor_id' => $vendor->id,
+            'paid_amount' => 1000,
+            'bank_charge' => 0,
+            'pay_type' => 'advance',
+            'account_id' => null,
+            'advance_user_id' => $this->staff->id,
+        ]))->assertSessionHasNoErrors();
+
+        $expense = ProjectExpense::firstOrFail();
+        $this->assertNull($expense->account_id);
+        $this->assertEquals($this->staff->id, $expense->advance_user_id);
+        $this->assertEquals(1000, $advance->fresh()->settled_amount);
+        $this->assertEquals(1200, $vendor->fresh()->wallet_balance);
+        $this->assertEquals(10000, $this->account->fresh()->current_balance);
+    }
+
+    public function test_project_expense_does_not_fall_back_to_an_account_when_vendor_wallet_is_insufficient(): void
+    {
+        $this->staff->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Super Admin', 'web'));
+        $vendor = Vendor::create(['name' => 'Printer', 'wallet_balance' => 500]);
+
+        $this->post(route('admin.project-expenses.store'), $this->expenseData([
+            'vendor_id' => $vendor->id,
+            'paid_amount' => 1000,
+            'bank_charge' => 0,
+            'pay_type' => 'wallet',
+            'account_id' => null,
+            'advance_user_id' => null,
+        ]))->assertSessionHasErrors('error');
+
+        $this->assertDatabaseCount('project_expenses', 0);
+        $this->assertEquals(500, $vendor->fresh()->wallet_balance);
+        $this->assertEquals(10000, $this->account->fresh()->current_balance);
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
     public function test_expense_search_includes_client_company_project_payee_category_and_account(): void
     {
         $this->post(route('admin.project-expenses.store'), $this->expenseData())->assertSessionHasNoErrors();

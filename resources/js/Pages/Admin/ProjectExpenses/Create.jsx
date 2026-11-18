@@ -58,8 +58,8 @@ export default function Create({ projects = [], categories = [], accounts = [], 
     const due = Math.max(bill - paid, 0);
 
     // Auto Deductions logic
-    const walletDeduction = Math.min(actualExpensePaid, vendorWallet);
-    const cashDeduction = paid - walletDeduction;
+    const walletDeduction = data.pay_type === 'wallet' ? actualExpensePaid : 0;
+    const cashDeduction = data.pay_type === 'wallet' ? Math.max(paid - actualExpensePaid, 0) : paid;
 
     const getStatus = () => {
         if (bill > 0 && paid >= bill) return { label: 'PAID', bg: 'bg-emerald-500/10 text-emerald-700 border-emerald-300' };
@@ -177,7 +177,12 @@ export default function Create({ projects = [], categories = [], accounts = [], 
         e.preventDefault();
 
         if (bill <= 0) return Swal.fire("Required", "Enter a valid total bill amount.", "warning");
-        if (cashDeduction > 0) {
+        if (data.pay_type === 'wallet') {
+            if (!data.vendor_id) return Swal.fire("Vendor Required", "Select the vendor whose advance wallet will pay this expense.", "warning");
+            if (vendorWallet < actualExpensePaid) return Swal.fire("Insufficient Vendor Balance", "The selected vendor's wallet does not have enough advance balance for this payment.", "warning");
+            if (overpaymentAmount > 0) return Swal.fire("Invalid Wallet Payment", "A vendor wallet cannot be used for an amount above the bill total.", "warning");
+        }
+        if (cashDeduction + Number(data.bank_charge || 0) > 0) {
             if (data.pay_type === 'account' && !data.account_id) return Swal.fire("Account Required", "Select a Bank / Cash account to pay from.", "warning");
             if (data.pay_type === 'advance' && !data.advance_user_id) return Swal.fire("User Required", "Select whose advance balance this should be paid from.", "warning");
         }
@@ -485,7 +490,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                                     </span>
                                                 </div>
                                                 <p className="text-[12px] text-purple-700 font-semibold mt-0.5 leading-relaxed">
-                                                    This vendor has advance balance. The system will automatically settle this bill from their wallet balance first before debiting your cash/bank account.
+                                                    Select Vendor Wallet in Payment Source to pay this expense from the vendor's advance balance.
                                                 </p>
                                             </div>
                                         </div>
@@ -494,7 +499,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                             </section>
 
                             {/* Section 3: Dynamic Payment Source Section */}
-                            {cashDeduction + Number(data.bank_charge || 0) > 0 && (
+                            {(paid > 0 || Number(data.bank_charge || 0) > 0) && (
                                 <section className="bg-white rounded-3xl border border-emerald-200 shadow-sm overflow-hidden animate-[fadeIn_0.3s_ease-out]">
                                     <div className="px-6 py-4 border-b border-emerald-100 bg-emerald-50/50 flex items-center justify-between">
                                         <div className="flex items-center gap-3">
@@ -503,16 +508,16 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                             </div>
                                             <div>
                                                 <h2 className="text-[14.5px] font-black text-slate-900 uppercase tracking-wide">Payment Source</h2>
-                                                <p className="text-[11.5px] text-slate-500 font-semibold">Where will the remaining cash payment come from?</p>
+                                                <p className="text-[11.5px] text-slate-500 font-semibold">Choose the source for this payment. Vendor wallet payments do not need an account.</p>
                                             </div>
                                         </div>
                                         <div className="text-[12px] font-black bg-emerald-600 text-white px-3 py-1 rounded-xl shadow-xs flex items-center">
-                                            Pay <Taka className="text-[11px] ml-1 mr-0.5 text-emerald-100" />{cashDeduction.toLocaleString('en-IN')}
+                                            Pay <Taka className="text-[11px] ml-1 mr-0.5 text-emerald-100" />{(data.pay_type === 'wallet' ? actualExpensePaid : cashDeduction).toLocaleString('en-IN')}
                                         </div>
                                     </div>
 
                                     <div className="p-6 space-y-5">
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                             <label className={`cursor-pointer rounded-2xl border-2 p-4 transition-all flex items-center gap-3.5 shadow-xs ${data.pay_type === 'account' ? 'border-indigo-600 bg-indigo-50/40 text-indigo-950 ring-4 ring-indigo-600/10' : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'}`}>
                                                 <input
                                                     type="radio"
@@ -546,9 +551,26 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                                     <span className="block text-[11px] font-semibold opacity-70">Settle from staff advance balance</span>
                                                 </div>
                                             </label>
+
+                                            <label className={`cursor-pointer rounded-2xl border-2 p-4 transition-all flex items-center gap-3.5 shadow-xs ${data.pay_type === 'wallet' ? 'border-purple-600 bg-purple-50/40 text-purple-950 ring-4 ring-purple-600/10' : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'}`}>
+                                                <input
+                                                    type="radio"
+                                                    name="pay_type"
+                                                    className="sr-only"
+                                                    checked={data.pay_type === 'wallet'}
+                                                    onChange={() => { setData('pay_type', 'wallet'); setData('bank_charge', 0); setData('account_id', ''); setData('advance_user_id', ''); }}
+                                                />
+                                                <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${data.pay_type === 'wallet' ? 'bg-purple-600 text-white shadow-sm' : 'bg-slate-100 text-slate-400 border border-slate-200'}`}>
+                                                    <i className="fa-solid fa-piggy-bank text-[16px]"></i>
+                                                </div>
+                                                <div className="text-left min-w-0">
+                                                    <span className="block text-[13.5px] font-black tracking-tight">Vendor Wallet</span>
+                                                    <span className="block text-[11px] font-semibold opacity-70">Vendor advance balance</span>
+                                                </div>
+                                            </label>
                                         </div>
 
-                                        {data.pay_type === 'account' && (
+                                        {data.pay_type === 'account' && cashDeduction + Number(data.bank_charge || 0) > 0 && (
                                             <div className="pt-2">
                                                 <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-wider mb-2">
                                                     Select Bank or Cash Box <span className="text-rose-600">*</span>
@@ -567,7 +589,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                             </div>
                                         )}
 
-                                        {data.pay_type === 'advance' && (
+                                        {data.pay_type === 'advance' && cashDeduction > 0 && (
                                             <div className="pt-2">
                                                 <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-wider mb-2">
                                                     Select Employee <span className="text-rose-600">*</span>
@@ -583,6 +605,14 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                                     menuPosition="fixed"
                                                 />
                                                 {errors.advance_user_id && <p className="text-rose-600 text-xs mt-1.5 font-bold">{errors.advance_user_id}</p>}
+                                            </div>
+                                        )}
+
+                                        {data.pay_type === 'wallet' && (
+                                            <div className={`rounded-2xl border p-4 text-sm font-bold ${data.vendor_id && vendorWallet >= actualExpensePaid ? 'border-purple-200 bg-purple-50 text-purple-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                                                {data.vendor_id
+                                                    ? <>Vendor wallet balance: <Taka />{vendorWallet.toLocaleString('en-IN')} · This payment: <Taka />{actualExpensePaid.toLocaleString('en-IN')}</>
+                                                    : 'Select a registered vendor above to use its advance wallet.'}
                                             </div>
                                         )}
                                     </div>
