@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router } from '@inertiajs/react';
+import TableExportButtons from '@/Components/TableExportButtons';
+import * as XLSX from 'xlsx';
+import { saveAs } from 'file-saver';
 
 const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
@@ -28,6 +31,57 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
     const totalClientAdvances = clientAdvances.reduce((sum, c) => sum + Number(c.balance), 0);
     const totalVendorAdvances = vendorAdvances.reduce((sum, v) => sum + Number(v.balance), 0);
     const totalStaffAdvances = staffAdvances.reduce((sum, s) => sum + Number(s.balance), 0);
+    const excelHeaders = ['Category', 'Name', 'Company', 'Balance (BDT)'];
+    const excelRows = [
+        ...accounts.map(row => ['Bank & Cash Balances', row.name, '', Number(row.current_balance || 0)]),
+        ['Bank & Cash Balances — TOTAL', '', '', totalAccountBalance],
+        ...clientDues.map(row => ['Client Due (Receivable)', row.name, row.company_name || '', Number(row.due || 0)]),
+        ['Client Due (Receivable) — TOTAL', '', '', totalClientDues],
+        ...vendorDues.map(row => ['Vendor Due (Payable)', row.name, row.company_name || '', Number(row.due || 0)]),
+        ['Vendor Due (Payable) — TOTAL', '', '', totalVendorDues],
+        ...staffAdvances.map(row => ['Staff Advances Given', row.name, '', Number(row.balance || 0)]),
+        ['Staff Advances Given — TOTAL', '', '', totalStaffAdvances],
+        ...clientAdvances.map(row => ['Client Advances Received', row.name, row.company_name || '', Number(row.balance || 0)]),
+        ['Client Advances Received — TOTAL', '', '', totalClientAdvances],
+        ...vendorAdvances.map(row => ['Vendor Advances Given', row.name, row.company_name || '', Number(row.balance || 0)]),
+        ['Vendor Advances Given — TOTAL', '', '', totalVendorAdvances],
+    ];
+
+    const exportMasterSummary = () => {
+        const sections = [
+            { title: 'Bank & Cash Balances', sheet: 'Bank & Cash', name: 'Account' },
+            { title: 'Client Due (Receivable)', sheet: 'Client Due', name: 'Client Name' },
+            { title: 'Vendor Due (Payable)', sheet: 'Vendor Due', name: 'Vendor Name' },
+            { title: 'Staff Advances Given', sheet: 'Staff Advances', name: 'Staff Name' },
+            { title: 'Client Advances Received', sheet: 'Client Advances', name: 'Client Name' },
+            { title: 'Vendor Advances Given', sheet: 'Vendor Advances', name: 'Vendor Name' },
+        ];
+        const workbook = XLSX.utils.book_new();
+        sections.forEach(section => {
+            const details = excelRows.filter(row => row[0] === section.title);
+            const totalRow = excelRows.find(row => row[0].startsWith(`${section.title} `));
+            const sheetRows = [
+                [section.title],
+                [],
+                [section.name, 'Company Name', 'Balance (BDT)'],
+                ...(details.length ? details.map(row => row.slice(1)) : [['No records', '', 0]]),
+                ['TOTAL', '', Number(totalRow?.[3] || 0)],
+            ];
+            const worksheet = XLSX.utils.aoa_to_sheet(sheetRows);
+            const lastDetailRow = Math.max(3, 2 + details.length);
+            worksheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 2 } }];
+            worksheet['!cols'] = [{ wch: 32 }, { wch: 32 }, { wch: 20 }];
+            worksheet['!autofilter'] = { ref: `A3:C${lastDetailRow}` };
+            worksheet['!rows'] = [{ hpt: 28 }, { hpt: 9 }, { hpt: 22 }];
+            for (let row = 4; row <= sheetRows.length; row += 1) {
+                const amountCell = worksheet[`C${row}`];
+                if (amountCell && typeof amountCell.v === 'number') amountCell.z = '#,##0.00';
+            }
+            XLSX.utils.book_append_sheet(workbook, worksheet, section.sheet);
+        });
+        const fileData = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+        saveAs(new Blob([fileData], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `master_summary_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    };
 
     return (
         <AdminLayout>
@@ -44,6 +98,8 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                         <p className="text-[13px] font-medium text-gray-500 mt-1">Overview of all balances, dues, advances and expenses.</p>
                     </div>
 
+                    <div className="flex flex-wrap items-end gap-3">
+                    <TableExportButtons onExcel={exportMasterSummary} showCopy={false} showCSV={false} showPDF={false} showPrint={false} />
                     <form onSubmit={applyFilter} className="flex flex-wrap items-center gap-3">
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1">Start Date</label>
@@ -64,6 +120,7 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                             )}
                         </div>
                     </form>
+                    </div>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -102,7 +159,7 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                                         <tbody>
                                             {clientDues.map(c => (
                                                 <tr key={c.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50">
-                                                    <td className="px-3 py-2.5 font-semibold text-gray-700 truncate max-w-[120px]">{c.name}</td>
+                                                    <td className="px-3 py-2.5 font-semibold text-gray-700"><div>{c.name}</div>{c.company_name && <div className="text-[10.5px] font-medium text-gray-400">{c.company_name}</div>}</td>
                                                     <td className="px-3 py-2.5 text-right font-bold text-gray-900 tabular-nums"><Taka className="text-[10px] opacity-50"/>{Number(c.due).toLocaleString('en-IN')}</td>
                                                 </tr>
                                             ))}
@@ -165,7 +222,7 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                                         <tbody>
                                             {clientAdvances.map((c, idx) => (
                                                 <tr key={idx} className="border-b border-gray-50 last:border-0 hover:bg-gray-50">
-                                                    <td className="px-3 py-2 font-semibold text-gray-600 truncate max-w-[120px]">{c.name}</td>
+                                                    <td className="px-3 py-2 font-semibold text-gray-600"><div>{c.name}</div>{c.company_name && <div className="text-[10px] font-medium text-gray-400">{c.company_name}</div>}</td>
                                                     <td className="px-3 py-2 text-right font-bold text-gray-800 tabular-nums"><Taka className="text-[10px] opacity-50"/>{Number(c.balance).toLocaleString('en-IN')}</td>
                                                 </tr>
                                             ))}

@@ -4,6 +4,7 @@ import { Head, useForm, Link } from '@inertiajs/react';
 import Swal from 'sweetalert2';
 import Select from '@/Components/PortalSelect';
 import axios from 'axios';
+import AccountAllocationFields from '@/Components/AccountAllocationFields';
 
 // 🟢 Custom Straight Taka Component
 const Taka = ({ className = "text-[14px]" }) => (
@@ -15,6 +16,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
         project_id: '',
         expense_category_id: '',
         account_id: '',
+        account_payments: [{ account_id: '', amount: '', bank_charge: '' }],
         return_account_id: '',
         advance_user_id: '',
         title: '',
@@ -25,7 +27,9 @@ export default function Create({ projects = [], categories = [], accounts = [], 
         paid_amount: '',
         date: new Date().toISOString().slice(0, 10),
         description: '',
-        pay_type: 'account'
+        pay_type: 'account',
+        vendor_advance_mode: 'automatic',
+        vendor_advance_amount: ''
     });
 
     const [vendorList, setVendorList] = useState(vendors);
@@ -55,15 +59,17 @@ export default function Create({ projects = [], categories = [], accounts = [], 
 
     const actualExpensePaid = Math.min(paid, bill);
     const overpaymentAmount = Math.max(paid - bill, 0);
-    const due = Math.max(bill - paid, 0);
-
     // Auto Deductions logic
-    const walletDeduction = data.pay_type === 'wallet' ? actualExpensePaid : 0;
-    const cashDeduction = data.pay_type === 'wallet' ? Math.max(paid - actualExpensePaid, 0) : paid;
+    const walletLimit = data.vendor_advance_mode === 'manual' ? Number(data.vendor_advance_amount || 0) : vendorWallet;
+    const walletDeduction = data.pay_type === 'wallet' ? Math.min(actualExpensePaid, walletLimit, vendorWallet) : 0;
+    const cashDeduction = data.pay_type === 'wallet' ? Math.max(actualExpensePaid - walletDeduction, 0) : paid;
+    const accountChosen = (data.account_payments || []).some(row => row.account_id && Number(row.amount) > 0);
+    const effectivePaid = data.pay_type === 'wallet' ? walletDeduction + (accountChosen ? cashDeduction : 0) : actualExpensePaid;
+    const due = Math.max(bill - effectivePaid, 0);
 
     const getStatus = () => {
-        if (bill > 0 && paid >= bill) return { label: 'PAID', bg: 'bg-emerald-500/10 text-emerald-700 border-emerald-300' };
-        if (paid > 0 && paid < bill) return { label: 'PARTIAL', bg: 'bg-amber-500/10 text-amber-700 border-amber-300' };
+        if (bill > 0 && effectivePaid >= bill) return { label: 'PAID', bg: 'bg-emerald-500/10 text-emerald-700 border-emerald-300' };
+        if (effectivePaid > 0 && effectivePaid < bill) return { label: 'PARTIAL', bg: 'bg-amber-500/10 text-amber-700 border-amber-300' };
         return { label: 'DUE', bg: 'bg-rose-500/10 text-rose-700 border-rose-300' };
     };
     const status = getStatus();
@@ -151,6 +157,20 @@ export default function Create({ projects = [], categories = [], accounts = [], 
 
     const selectMenuPortalTarget = typeof document === 'undefined' ? null : document.body;
 
+    const setVendorAdvanceMode = mode => {
+        const targetWalletAmount = mode === 'automatic'
+            ? Math.min(actualExpensePaid, vendorWallet)
+            : Math.min(Number(data.vendor_advance_amount || actualExpensePaid), actualExpensePaid, vendorWallet);
+        setData(prev => ({
+            ...prev,
+            vendor_advance_mode: mode,
+            vendor_advance_amount: mode === 'manual' ? targetWalletAmount : prev.vendor_advance_amount,
+            account_payments: prev.account_payments?.length === 1
+                ? [{ ...prev.account_payments[0], amount: Math.max(actualExpensePaid - targetWalletAmount, 0) }]
+                : prev.account_payments,
+        }));
+    };
+
     const handleCreateVendor = async () => {
         if (!newVendor.name.trim()) return Swal.fire("Required", "Vendor name is required.", "warning");
         setCreatingVendor(true);
@@ -177,13 +197,9 @@ export default function Create({ projects = [], categories = [], accounts = [], 
         e.preventDefault();
 
         if (bill <= 0) return Swal.fire("Required", "Enter a valid total bill amount.", "warning");
-        if (data.pay_type === 'wallet') {
-            if (!data.vendor_id) return Swal.fire("Vendor Required", "Select the vendor whose advance wallet will pay this expense.", "warning");
-            if (vendorWallet < actualExpensePaid) return Swal.fire("Insufficient Vendor Balance", "The selected vendor's wallet does not have enough advance balance for this payment.", "warning");
-            if (overpaymentAmount > 0) return Swal.fire("Invalid Wallet Payment", "A vendor wallet cannot be used for an amount above the bill total.", "warning");
-        }
+        if (data.pay_type === 'wallet' && walletDeduction > 0 && !data.vendor_id) return Swal.fire("Vendor Required", "Select a vendor to use its advance balance.", "warning");
         if (cashDeduction + Number(data.bank_charge || 0) > 0) {
-            if (data.pay_type === 'account' && !data.account_id) return Swal.fire("Account Required", "Select a Bank / Cash account to pay from.", "warning");
+            if (data.pay_type === 'account' && !data.account_payments?.length) return Swal.fire("Account Required", "Add account allocations for the cash payment.", "warning");
             if (data.pay_type === 'advance' && !data.advance_user_id) return Swal.fire("User Required", "Select whose advance balance this should be paid from.", "warning");
         }
         if (overpaymentAmount > 0 && !data.vendor_id && !data.return_account_id) {
@@ -558,34 +574,26 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                                     name="pay_type"
                                                     className="sr-only"
                                                     checked={data.pay_type === 'wallet'}
-                                                    onChange={() => { setData('pay_type', 'wallet'); setData('bank_charge', 0); setData('account_id', ''); setData('advance_user_id', ''); }}
+                                                    onChange={() => { setData(prev => ({ ...prev, pay_type: 'wallet', vendor_advance_mode: 'automatic', vendor_advance_amount: Math.min(bill, vendorWallet), bank_charge: 0, account_id: '', advance_user_id: '' })); }}
                                                 />
                                                 <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${data.pay_type === 'wallet' ? 'bg-purple-600 text-white shadow-sm' : 'bg-slate-100 text-slate-400 border border-slate-200'}`}>
                                                     <i className="fa-solid fa-piggy-bank text-[16px]"></i>
                                                 </div>
                                                 <div className="text-left min-w-0">
-                                                    <span className="block text-[13.5px] font-black tracking-tight">Vendor Wallet</span>
-                                                    <span className="block text-[11px] font-semibold opacity-70">Vendor advance balance</span>
+                                                    <span className="block text-[13.5px] font-black tracking-tight">Use vendor advance</span>
+                                                    <span className="block text-[11px] font-semibold opacity-70">Then pay the rest from an account</span>
                                                 </div>
                                             </label>
                                         </div>
 
-                                        {data.pay_type === 'account' && cashDeduction + Number(data.bank_charge || 0) > 0 && (
+                                        {(data.pay_type === 'account' || (data.pay_type === 'wallet' && cashDeduction > 0)) && cashDeduction + Number(data.bank_charge || 0) > 0 && (
                                             <div className="pt-2">
                                                 <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-wider mb-2">
                                                     Select Bank or Cash Box <span className="text-rose-600">*</span>
                                                 </label>
-                                                <Select
-                                                    options={accountOptions}
-                                                    value={accountOptions.find(o => o.value === data.account_id) || null}
-                                                    onChange={opt => setData('account_id', opt ? opt.value : '')}
-                                                    placeholder="Choose company account..."
-                                                    isClearable
-                                                    styles={selectStyles}
-                                                    menuPortalTarget={selectMenuPortalTarget}
-                                                    menuPosition="fixed"
-                                                />
+                                                <AccountAllocationFields accounts={accounts} rows={data.account_payments || []} total={cashDeduction} allowCharges onChange={rows => setData(prev => ({ ...prev, account_payments: rows, account_id: rows[0]?.account_id || '', bank_charge: rows.reduce((sum, row) => sum + (Number(row.bank_charge) || 0), 0) }))} />
                                                 {errors.account_id && <p className="text-rose-600 text-xs mt-1.5 font-bold">{errors.account_id}</p>}
+                                                {errors.account_payments && <p className="text-rose-600 text-xs mt-1.5 font-bold">{errors.account_payments}</p>}
                                             </div>
                                         )}
 
@@ -609,10 +617,18 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                         )}
 
                                         {data.pay_type === 'wallet' && (
-                                            <div className={`rounded-2xl border p-4 text-sm font-bold ${data.vendor_id && vendorWallet >= actualExpensePaid ? 'border-purple-200 bg-purple-50 text-purple-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                                            <div className={`rounded-2xl border p-4 text-sm font-bold ${data.vendor_id && vendorWallet > 0 ? 'border-purple-200 bg-purple-50 text-purple-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
                                                 {data.vendor_id
                                                     ? <>Vendor wallet balance: <Taka />{vendorWallet.toLocaleString('en-IN')} · This payment: <Taka />{actualExpensePaid.toLocaleString('en-IN')}</>
                                                     : 'Select a registered vendor above to use its advance wallet.'}
+                                                {data.vendor_id && <p className="mt-2 text-xs font-semibold">Advance deduction: <Taka />{walletDeduction.toLocaleString('en-IN')}. Select an account to pay the remainder now, or leave it empty to keep the remainder due to the vendor.</p>}
+                                                {data.vendor_id && <div className="mt-3">
+                                                    <div className="inline-flex rounded-lg border border-purple-200 bg-white p-1 text-xs font-bold">
+                                                        <button type="button" onClick={() => setVendorAdvanceMode('automatic')} className={`rounded-md px-3 py-1.5 ${data.vendor_advance_mode === 'automatic' ? 'bg-purple-600 text-white' : 'text-purple-700'}`}>Auto</button>
+                                                        <button type="button" onClick={() => setVendorAdvanceMode('manual')} className={`rounded-md px-3 py-1.5 ${data.vendor_advance_mode === 'manual' ? 'bg-purple-600 text-white' : 'text-purple-700'}`}>Enter amount</button>
+                                                    </div>
+                                                    {data.vendor_advance_mode === 'manual' && <label className="mt-2 block text-xs font-bold">Vendor advance to deduct<input type="number" min="0" max={Math.min(actualExpensePaid, vendorWallet)} step="0.01" value={data.vendor_advance_amount} onChange={e => { const value = e.target.value; const nextCash = Math.max(Math.min(paid, bill) - Math.min(Number(value || 0), vendorWallet), 0); setData(prev => ({ ...prev, vendor_advance_amount: value, account_payments: prev.account_payments?.length === 1 ? [{ ...prev.account_payments[0], amount: nextCash }] : prev.account_payments })); }} className="mt-1 w-full rounded-lg border border-purple-200 bg-white px-3 py-2 text-sm text-slate-900" placeholder="0.00" /></label>}
+                                                </div>}
                                             </div>
                                         )}
                                     </div>
@@ -677,34 +693,13 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                                     step="0.01"
                                                     min="0"
                                                     value={data.paid_amount}
-                                                    onChange={e => setData('paid_amount', e.target.value)}
+                                                    onChange={e => { const paidAmount = e.target.value; const nextPaid = Number(paidAmount) || 0; const advanceLimit = data.vendor_advance_mode === 'manual' ? Number(data.vendor_advance_amount || 0) : vendorWallet; const nextCash = data.pay_type === 'wallet' ? Math.max(Math.min(nextPaid, bill) - Math.min(Math.min(nextPaid, bill), advanceLimit), 0) : nextPaid; setData(prev => ({ ...prev, paid_amount: paidAmount, account_payments: prev.account_payments?.length === 1 ? [{ ...prev.account_payments[0], amount: nextCash }] : prev.account_payments })); }}
                                                     className="w-full rounded-2xl border border-emerald-500/40 bg-emerald-950/20 pl-10 pr-4 py-3 text-[17px] font-black tabular-nums text-emerald-300 outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-400/20 shadow-inner transition-all"
                                                     placeholder="0.00"
                                                 />
                                             </div>
                                             {errors.paid_amount && <p className="text-rose-400 text-xs mt-1 font-bold">{errors.paid_amount}</p>}
                                         </div>
-
-                                        {/* Bank Charge Input */}
-                                        {data.pay_type === 'account' && (
-                                            <div>
-                                                <label className="block text-[11.5px] font-bold text-slate-300 mb-1.5 flex items-center justify-between">
-                                                    <span>Bank Charge <span className="text-slate-500 font-normal">(extra debit)</span></span>
-                                                </label>
-                                                <div className="relative">
-                                                    <Taka className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold text-sm" />
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        step="0.01"
-                                                        value={data.bank_charge}
-                                                        onChange={e => setData('bank_charge', e.target.value)}
-                                                        className="w-full rounded-xl border border-slate-700 bg-slate-800/80 pl-9 pr-3 py-2 text-[13.5px] font-bold tabular-nums text-white outline-none focus:border-indigo-500 transition-all shadow-inner"
-                                                        placeholder="0.00"
-                                                    />
-                                                </div>
-                                            </div>
-                                        )}
 
                                         {/* Auto Deduction Pill Blocks */}
                                         {walletDeduction > 0 && (
@@ -718,7 +713,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                             </div>
                                         )}
 
-                                        {cashDeduction + Number(data.bank_charge || 0) > 0 && (
+                                        {(data.pay_type !== 'wallet' || accountChosen) && cashDeduction + Number(data.bank_charge || 0) > 0 && (
                                             <div className="flex justify-between items-center bg-indigo-950/40 p-3 rounded-xl border border-indigo-500/30 shadow-xs">
                                                 <span className="text-[12.5px] font-bold text-indigo-300 flex items-center gap-1.5">
                                                     <i className="fa-solid fa-credit-card text-xs"></i> Cash / Advance:

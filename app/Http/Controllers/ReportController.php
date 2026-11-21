@@ -169,7 +169,7 @@ class ReportController extends Controller
             ->orderBy('name')->get();
 
         // 2. Receivables from Clients (Client Net Dues)
-        $clientDues = Client::query()->select('clients.id', 'clients.name')
+        $clientDues = Client::query()->select('clients.id', 'clients.name', 'clients.company_name')
             ->addSelect([
                 'invoiced' => DB::table('invoices')->whereColumn('client_id', 'clients.id')->whereNull('deleted_at')->selectRaw('COALESCE(SUM(grand_total),0)'),
                 'legacy_advance' => DB::table('invoices')->whereColumn('client_id', 'clients.id')->whereNull('deleted_at')->selectRaw('COALESCE(SUM(advance_used),0)'),
@@ -182,6 +182,7 @@ class ReportController extends Controller
                 return [
                     'id' => $client->id,
                     'name' => $client->name,
+                    'company_name' => $client->company_name,
                     'invoice_due' => $invDue,
                     'advance' => $advance,
                     'due' => $netDue,
@@ -200,12 +201,14 @@ class ReportController extends Controller
             })->filter(fn ($row) => $row['due'] > 0)->values();
 
         // 4. Advances Received from Clients
-        $clientAdvances = ClientAdvance::with('client:id,name')
+        $clientAdvances = ClientAdvance::with('client:id,name,company_name')
             ->select('client_id', DB::raw('SUM(amount) total_received'), DB::raw('SUM(used_amount) total_used'))
             ->groupBy('client_id')->get()->map(function ($row) {
                 $balance = max((float) $row->total_received - (float) $row->total_used, 0);
                 return [
+                    'id' => $row->client_id,
                     'name' => $row->client?->name ?? 'Unknown Client',
+                    'company_name' => $row->client?->company_name,
                     'balance' => $balance,
                 ];
             })->filter(fn ($row) => $row['balance'] > 0)->values();
