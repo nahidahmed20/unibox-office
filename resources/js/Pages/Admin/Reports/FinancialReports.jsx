@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/react';
 import Swal from 'sweetalert2';
 import CustomSelect from '@/Components/CustomSelect';
 import TableExportButtons from '@/Components/TableExportButtons';
+import * as XLSX from 'xlsx';
 
 /* ---------- Design tokens ---------- */
 const fmt = (num) => Number(num || 0).toLocaleString('en-IN');
@@ -67,7 +68,7 @@ const MiniCard = ({ icon, label, sub, value, note, tone, className = "" }) => (
 );
 
 /* ---------- Main Component ---------- */
-export default function FinancialReports({ clientsReport = [], monthlyReport = [], summary = {}, filters = {} }) {
+export default function FinancialReports({ clientsReport = [], monthlyReport = [], summary = {}, filters = {}, invoicePaymentDetails = [], projectCostDetails = [], officeExpenseDetails = [], sampleExpenseDetails = [], payrollDetails = [], shopDocumentDetails = [] }) {
     /* State management */
     const [activeTab, setActiveTab] = useState('profit_loss');
     const [searchClient, setSearchClient] = useState('');
@@ -98,7 +99,7 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
             if (filterYear) params.year = filterYear;
             if (filterMonth) params.month = filterMonth;
 
-            router.get(route('admin.reports.financial'), params, {
+            router.get(route('admin.reports.monthly-financial'), params, {
                 preserveState: true,
                 replace: true,
                 preserveScroll: true
@@ -113,6 +114,24 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
         setEndDate('');
         setFilterYear('');
         setFilterMonth('');
+    };
+
+    const applyPreset = (preset) => {
+        const today = new Date();
+        const toDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        if (preset === 'month') {
+            setFilterMonth(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`);
+            setFilterYear(''); setStartDate(''); setEndDate('');
+            return;
+        }
+        if (preset === 'year') {
+            setFilterYear(String(today.getFullYear()));
+            setFilterMonth(''); setStartDate(''); setEndDate('');
+            return;
+        }
+        setStartDate(toDate(new Date(today.getFullYear(), today.getMonth() - 5, 1)));
+        setEndDate(toDate(today));
+        setFilterYear(''); setFilterMonth('');
     };
 
     /* Export helpers */
@@ -259,13 +278,78 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
         return mRows;
     }, [filteredMonths]);
 
+    const exportFullWorkbook = () => {
+        const period = filterMonth || (filterYear ? `Year ${filterYear}` : (startDate || endDate ? `${startDate || 'Beginning'} to ${endDate || 'Today'}` : 'All time'));
+        const summaryRows = [
+            ['Monthly Financial Report'], ['Selected period', period], [],
+            ['Income, collection and balance', 'Amount (BDT)'],
+            ['Invoiced revenue (net of discount)', Number(summary.accrual_revenue || 0)],
+            ['Discount given', Number(summary.accrual_discount || 0)],
+            ['Invoice payments received', Number(summary.total_invoice_received || 0)],
+            ['Client advances received', Number(summary.total_client_advance || 0)],
+            ['Total customer receipts', Number(summary.total_invoice_received || 0) + Number(summary.total_client_advance || 0)],
+            ['Client due (outstanding)', Number(summary.client_due || 0)],
+            ['Vendor due (outstanding)', Number(summary.vendor_due || 0)],
+            ['Shop sales', Number(summary.shop_sales || 0)],
+            ['Shop purchase total', Number(summary.shop_purchase_total || 0)],
+            ['Shop customer due', Number(summary.shop_sales_due || 0)],
+            ['Shop supplier due', Number(summary.shop_purchase_due || 0)], [],
+            ['Costs and profit / loss', 'Amount (BDT)'],
+            ['Project costs billed', Number(summary.accrual_project_cost || 0)],
+            ['Office expenses', Number(summary.accrual_office_cost || 0)],
+            ['Sample expenses', Number(summary.accrual_sample_cost || 0)],
+            ['Payroll', Number(summary.accrual_salary_cost || 0)],
+            ['Shop cost of goods sold', Number(summary.shop_cogs || 0)],
+            ['Shop operating expenses', Number(summary.shop_expenses || 0)],
+            ['Shop damage / stock loss', Number(summary.shop_damage_loss || 0)],
+            ['Shop net profit / (loss)', Number(summary.shop_net_profit || 0)],
+            ['Current shop stock value', Number(summary.shop_stock_value || 0)],
+            ['Bank charges', Number(summary.total_bank_charges || 0)],
+            ['Net profit / (loss)', Number(summary.net_actual_profit || 0)], [],
+            ['Cash flow and current position', 'Amount (BDT)'],
+            ['Total cash in', Number(summary.total_cash_in || 0)],
+            ['Total cash out', Number(summary.total_cash_out || 0)],
+            ['Net cash flow', Number(summary.net_cash_flow || 0)],
+            ['Current account balance', Number(summary.account_balance || 0)],
+            ['Staff advances balance', Number(summary.staff_advance || 0)],
+            ['Vendor advances balance', Number(summary.vendor_advance || 0)],
+            ['Total liquid funds', Number(summary.total_liquid_funds || 0)],
+        ];
+        const workbook = XLSX.utils.book_new();
+        const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
+        summarySheet['!cols'] = [{ wch: 42 }, { wch: 24 }];
+        summaryRows.forEach((row, index) => {
+            if (typeof row[1] === 'number') {
+                const cell = summarySheet[`B${index + 1}`];
+                if (cell) cell.z = '#,##0.00';
+            }
+        });
+        XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+
+        const addSheet = (name, headers, rows) => {
+            const ws = XLSX.utils.aoa_to_sheet([headers, ...(rows.length ? rows : [['No records']])]);
+            ws['!cols'] = headers.map(header => ({ wch: Math.min(34, Math.max(15, String(header).length + 3)) }));
+            XLSX.utils.book_append_sheet(workbook, ws, name);
+        };
+        addSheet('Client Report', exportClientHeaders, exportClientRows);
+        addSheet('Project Report', exportMonthlyHeaders, exportMonthlyRows);
+        addSheet('Collections', ['Payment Date', 'Invoice No.', 'Client', 'Company', 'Method', 'Amount', 'Note'], invoicePaymentDetails.map(row => [row.payment_date, row.invoice_number, row.client_name, row.company_name || '', row.method || '', Number(row.amount || 0), row.note || '']));
+        addSheet('Project Costs', ['Date', 'Project', 'Expense', 'Category', 'Vendor', 'Total Bill', 'Paid', 'Due'], projectCostDetails.map(row => [row.date, row.project || '', row.title, row.category || '', row.vendor || '', Number(row.total_bill || 0), Number(row.paid_amount || 0), Number(row.due_amount || 0)]));
+        addSheet('Office Expenses', ['Date', 'Expense', 'Category', 'Amount', 'Bank Charge'], officeExpenseDetails.map(row => [row.date, row.title, row.category || '', Number(row.amount || 0), Number(row.bank_charge || 0)]));
+        addSheet('Sample Expenses', ['Date', 'Expense', 'Category', 'Amount', 'Bank Charge'], sampleExpenseDetails.map(row => [row.date, row.title, row.category || '', Number(row.amount || 0), Number(row.bank_charge || 0)]));
+        addSheet('Payroll', ['Salary Month', 'Employee', 'Payment Date', 'Net Pay', 'Paid', 'Due', 'Status'], payrollDetails.map(row => [row.month_year, row.employee || '', row.payment_date || '', Number(row.net_pay || 0), Number(row.paid_amount || 0), Number(row.due_amount || 0), row.status]));
+        addSheet('Shop Sales & Purchases', ['Date', 'Type', 'Reference', 'Party', 'Total', 'Paid', 'Due', 'Cost of Goods Sold'], shopDocumentDetails.map(row => [row.document_date, row.type, row.reference || '', row.party_name || '', Number(row.total || 0), Number(row.paid_amount || 0), Number(row.due_amount || 0), Number(row.cost_total || 0)]));
+        const suffix = (filterMonth || filterYear || startDate || endDate || 'all-period').replace(/[^a-zA-Z0-9-]/g, '_');
+        XLSX.writeFile(workbook, `monthly_financial_report_${suffix}.xlsx`);
+    };
+
     const profitable = Number(summary.net_actual_profit) >= 0;
     const cashPositive = Number(summary.net_cash_flow) >= 0;
     const hasFilters = startDate || endDate || filterYear || filterMonth;
 
     return (
         <AdminLayout>
-            <Head title="Financial Reports"/>
+            <Head title={route().current('admin.reports.monthly-financial') ? 'Monthly Financial Report' : 'Financial Reports'}/>
 
             <style dangerouslySetInnerHTML={{__html: `
                 .soft-scroll::-webkit-scrollbar { height: 8px; }
@@ -281,12 +365,15 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                     <div className="px-6 py-6 sm:px-8 sm:py-8 relative overflow-hidden">
                         <div className="absolute right-0 top-0 h-40 w-40 bg-indigo-500/20 blur-3xl rounded-full pointer-events-none translate-x-10 -translate-y-10"></div>
                         <h1 className="text-[28px] font-extrabold leading-none tracking-tight sm:text-[34px] relative z-10">
-                            Financial Reports
+                            {route().current('admin.reports.monthly-financial') ? 'Monthly Financial Report' : 'Financial Reports'}
                         </h1>
                         <p className="mt-2.5 max-w-2xl text-[14px] text-slate-400 relative z-10">Track actual cash flow, market dues and monthly profitability. Pick a period below and the numbers update automatically.</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 border-t border-white/10 bg-white/[0.03] px-6 py-4 sm:px-8 relative z-10">
                         <span className="flex items-center gap-2 text-[13px] font-bold text-slate-400"><i className="fa-solid fa-calendar-days"></i> Period</span>
+                        <button type="button" onClick={() => applyPreset('month')} className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[12px] font-bold text-slate-200 hover:bg-white/10">This Month</button>
+                        <button type="button" onClick={() => applyPreset('six-months')} className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[12px] font-bold text-slate-200 hover:bg-white/10">This 6 Months</button>
+                        <button type="button" onClick={() => applyPreset('year')} className="rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[12px] font-bold text-slate-200 hover:bg-white/10">This Year</button>
                         <div className="relative">
                             <CustomSelect
                                 value={filterYear}
@@ -313,6 +400,11 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                 <i className="fa-solid fa-xmark"></i> Clear Filters
                             </button>
                         )}
+                        {route().current('admin.reports.monthly-financial') && (
+                            <button type="button" onClick={exportFullWorkbook} className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-[13px] font-extrabold text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-400">
+                                <i className="fa-solid fa-file-excel"></i> Download Full Excel
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -325,7 +417,7 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                                 <h2 className="text-[20px] font-black text-slate-900">Actual Net Profit</h2>
                             </div>
                             <p className="mt-3 text-[14px] font-medium leading-relaxed text-slate-500">
-                                Accrual-based business net profit calculated by deducting all project costs, office overheads, and salaries from total invoiced revenue.
+                                Overall profit combines project invoiced revenue and shop sales, then includes project costs, overhead, payroll, shop cost of goods sold, shop expenses and stock damage.
                             </p>
                         </div>
                         <div className="lg:text-right bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-inner">
@@ -350,6 +442,18 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                         </div>
                     </div>
                 </section>
+
+                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                    {[
+                        ['Shop Sales', summary.shop_sales, 'text-emerald-700'],
+                        ['Shop Cost of Goods Sold', summary.shop_cogs, 'text-rose-700'],
+                        ['Shop Expenses + Damage', Number(summary.shop_expenses||0)+Number(summary.shop_damage_loss||0), 'text-amber-700'],
+                        ['Shop Profit / Loss', summary.shop_net_profit, Number(summary.shop_net_profit)>=0?'text-emerald-700':'text-rose-700'],
+                        ['Current Stock Value', summary.shop_stock_value, 'text-indigo-700'],
+                    ].map(([title,value,color])=><div key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title}</p><p className={`mt-2 text-2xl font-black ${color}`}>৳{fmt(value)}</p></div>)}
+                </section>
+
+                {shopDocumentDetails.length > 0 && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-100 px-5 py-4"><h2 className="font-black text-slate-900">Shop sales and purchases in this period</h2><p className="mt-1 text-xs text-slate-500">Sale revenue, product cost, and paid or outstanding balance.</p></div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-5 py-3">Date / Ref</th><th>Type</th><th>Party</th><th>Total</th><th>Cost of goods</th><th>Paid</th><th>Due</th></tr></thead><tbody>{shopDocumentDetails.slice(0,25).map((row,index)=><tr key={`${row.type}-${row.reference}-${index}`} className="border-t border-slate-100"><td className="px-5 py-3">{row.document_date}<span className="block text-xs text-slate-400">{row.reference||'—'}</span></td><td className="capitalize">{row.type}</td><td>{row.party_name||'Walk-in'}</td><td className="font-bold">৳{fmt(row.total)}</td><td>৳{fmt(row.cost_total)}</td><td>৳{fmt(row.paid_amount)}</td><td className="font-bold text-amber-700">৳{fmt(row.due_amount)}</td></tr>)}</tbody></table></div></section>}
 
                 {/* Cash flow and market dues */}
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">

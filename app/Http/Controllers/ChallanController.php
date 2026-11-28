@@ -148,7 +148,9 @@ class ChallanController extends Controller
 
         return inertia('Admin/Challans/Print', [
             'challan' => $challan,
-            'dbSettings' => $settings
+            'dbSettings' => $settings,
+            'logoUrl' => $settings?->logo ? route('admin.challan-settings.media', 'logo') : '/images/logo.png',
+            'signatureUrl' => $settings?->authorized_signature ? route('admin.challan-settings.media', 'signature') : null,
         ]);
     }
 }

@@ -26,20 +26,20 @@ const css = `
 .ub-glow-top { top: -200px; width: 820px; height: 520px; background: rgba(217,194,154,.08); filter: blur(130px); }
 .ub-glow-bottom { bottom: -220px; width: 760px; height: 420px; background: rgba(12,74,110,.28); filter: blur(140px); }
 
-.ub-main { position: relative; z-index: 1; width: 100%; max-width: 420px; }
+.ub-main { position: relative; z-index: 1; width: 100%; max-width: 480px; }
 
 .ub-border {
     padding: 1px;
-    border-radius: 28px;
-    background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.05) 55%, rgba(217,194,154,.28));
-    box-shadow: 0 40px 80px -30px rgba(0,0,0,.9);
+    border-radius: 30px;
+    background: linear-gradient(145deg, rgba(255,255,255,.24), rgba(255,255,255,.045) 48%, rgba(217,194,154,.34));
+    box-shadow: 0 42px 90px -28px rgba(0,0,0,.92), 0 0 50px -34px rgba(217,194,154,.5);
 }
 
 .ub-card {
     position: relative;
-    border-radius: 27px;
-    background: #0e0f13;
-    padding: 48px 40px 36px;
+    border-radius: 29px;
+    background: linear-gradient(155deg, #14161c 0%, #0e0f13 58%, #11110f 100%);
+    padding: 52px 48px 40px;
 }
 
 .ub-head { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -56,8 +56,8 @@ const css = `
 
 .ub-logo {
     position: relative;
-    width: 72px; height: 72px;
-    padding: 16px;
+    width: 78px; height: 78px;
+    padding: 17px;
     border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
     background: linear-gradient(180deg, #1c1e24, #111217);
@@ -67,15 +67,15 @@ const css = `
 .ub-logo i { color: #d9c29a; font-size: 24px; display: none; }
 
 .ub-title {
-    margin: 26px 0 0;
+    margin: 28px 0 0;
     font-family: 'Instrument Serif', Georgia, serif;
     font-weight: 400;
-    font-size: 42px;
+    font-size: 46px;
     line-height: 1;
     letter-spacing: -.01em;
     color: #fafaf9;
 }
-.ub-sub { margin: 12px 0 0; font-size: 14px; color: #a8a29e; }
+.ub-sub { margin: 12px 0 0; font-size: 14px; line-height: 1.6; color: #b3ada5; }
 
 .ub-status {
     margin-top: 24px;
@@ -90,9 +90,9 @@ const css = `
 .ub-status i { margin-top: 2px; }
 .ub-status p { margin: 0; }
 
-.ub-form { margin-top: 32px; display: flex; flex-direction: column; gap: 20px; }
+.ub-form { margin-top: 34px; display: flex; flex-direction: column; gap: 22px; }
 
-.ub-label { display: block; font-size: 13px; font-weight: 500; color: #d6d3d1; margin-bottom: 8px; }
+.ub-label { display: block; font-size: 13px; font-weight: 600; color: #e7e5e4; margin-bottom: 9px; letter-spacing: .01em; }
 .ub-label-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .ub-label-row .ub-label { margin: 0; }
 
@@ -110,11 +110,11 @@ const css = `
 .ub-input {
     display: block;
     width: 100%;
-    height: 52px;
+    height: 54px;
     padding: 0 16px 0 44px;
-    border-radius: 12px;
-    background: rgba(255,255,255,.035);
-    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 14px;
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.12);
     color: #f5f5f4;
     font: inherit;
     font-size: 15px;
@@ -169,7 +169,7 @@ const css = `
     margin-top: 4px;
     display: flex; align-items: center; justify-content: center; gap: 10px;
     border: 0;
-    border-radius: 12px;
+    border-radius: 14px;
     background: linear-gradient(180deg, #ecdcb8, #c9ad7c);
     color: #1a1409;
     font: inherit;
@@ -190,7 +190,7 @@ const css = `
 .ub-footer { position: relative; z-index: 1; margin-top: 32px; text-align: center; font-size: 12px; color: #57534e; }
 .ub-footer p { margin: 0; }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
     .ub-card { padding: 44px 24px 30px; }
     .ub-title { font-size: 36px; }
 }

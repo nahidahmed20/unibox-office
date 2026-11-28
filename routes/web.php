@@ -35,6 +35,7 @@ use App\Http\Controllers\ChallanController;
 use App\Http\Controllers\ChallanSettingController;
 use App\Http\Controllers\UsefulLinkController;
 use App\Http\Controllers\SampleExpenseController;
+use App\Http\Controllers\ShopController;
 
 use App\Models\Invoice;
 use Illuminate\Foundation\Application;
@@ -71,6 +72,8 @@ Route::middleware('auth')->group(function () {
     Route::resource('clients', ClientController::class)->names('admin.clients');
     Route::resource('vendors', VendorController::class)->names('admin.vendors');
     Route::post('/vendors/{id}/add-advance', [VendorController::class, 'addAdvance'])->name('admin.vendors.add-advance');
+    Route::patch('/vendors/{vendor}/advances/{ledger}', [VendorController::class, 'updateAdvance'])->name('admin.vendors.advances.update');
+    Route::delete('/vendors/{vendor}/advances/{ledger}', [VendorController::class, 'deleteAdvance'])->name('admin.vendors.advances.destroy');
     Route::post('/vendors/{id}/receive-refund', [VendorController::class, 'receiveRefund'])->name('admin.vendors.receive-refund');
     Route::resource('projects', ProjectController::class)->names('admin.projects');
     Route::resource('tasks', TaskController::class)->names('admin.tasks');
@@ -92,6 +95,16 @@ Route::middleware('auth')->group(function () {
     Route::resource('sample-expenses', SampleExpenseController::class)->names('admin.sample-expenses');
     Route::resource('expense-categories', ExpenseCategoryController::class)->names('admin.expense-categories');
 
+    Route::get('shop', [ShopController::class, 'index'])->name('admin.shop.index');
+    Route::post('shop/products', [ShopController::class, 'storeProduct'])->name('admin.shop.products.store');
+    Route::patch('shop/products/{product}', [ShopController::class, 'updateProduct'])->name('admin.shop.products.update');
+    Route::post('shop/purchases', [ShopController::class, 'purchase'])->name('admin.shop.purchases.store');
+    Route::post('shop/sales', [ShopController::class, 'sale'])->name('admin.shop.sales.store');
+    Route::post('shop/productions', [ShopController::class, 'produce'])->name('admin.shop.productions.store');
+    Route::post('shop/stock-adjustments', [ShopController::class, 'adjustStock'])->name('admin.shop.adjustments.store');
+    Route::post('shop/expenses', [ShopController::class, 'expense'])->name('admin.shop.expenses.store');
+    Route::post('shop/documents/{document}/payments', [ShopController::class, 'collectDue'])->name('admin.shop.documents.payments.store');
+
     Route::post('/investments/{id}/return', [InvestmentController::class, 'returnMoney'])->name('admin.investments.return');
     Route::resource('investments', InvestmentController::class)->names('admin.investments');
     Route::post('/advances/{id}/return', [AdvanceController::class, 'returnMoney'])->name('admin.advances.returnMoney');
@@ -111,6 +124,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('requisitions', RequisitionController::class)->names('admin.requisitions');
     Route::resource('notices', NoticeController::class)->names('admin.notices');
     Route::post('useful-links/{usefulLink}/toggle-pin', [UsefulLinkController::class, 'togglePin'])->name('admin.useful-links.toggle-pin');
+    Route::post('useful-links/{usefulLink}/password', [UsefulLinkController::class, 'revealPassword'])->middleware('throttle:10,1')->name('admin.useful-links.password');
     Route::resource('useful-links', UsefulLinkController::class)->names('admin.useful-links');
 
     Route::resource('departments', DepartmentController::class)->names('admin.departments');
@@ -123,6 +137,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('leaves', LeaveController::class)->names('admin.leaves');
     Route::get('/master-summary', [ReportController::class, 'masterSummary'])->name('admin.reports.master');
     Route::get('/financial-reports', [ReportController::class, 'financialSummary'])->name('admin.reports.financial');
+    Route::get('/monthly-financial-report', [ReportController::class, 'financialSummary'])->name('admin.reports.monthly-financial');
     Route::get('/financial-position', [ReportController::class, 'financialPosition'])->name('admin.reports.position');
     Route::get('account/transactions', [ReportController::class, 'transactionsReport'])->name('admin.account.transactions');
     Route::get('reports/client-ledger', [ReportController::class, 'clientLedger'])->name('admin.reports.client-ledger');
@@ -154,6 +169,7 @@ Route::middleware('auth')->group(function () {
     Route::get('challans/{challan}/print', [ChallanController::class, 'print'])->name('admin.challans.print');
 
     // Challan Setting Routes
+    Route::get('challan-settings/media/{asset}', [ChallanSettingController::class, 'media'])->name('admin.challan-settings.media');
     Route::get('challan-settings', [ChallanSettingController::class, 'index'])->name('admin.challan-settings.index');
     Route::post('challan-settings', [ChallanSettingController::class, 'update'])->name('admin.challan-settings.update');
 

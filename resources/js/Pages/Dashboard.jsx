@@ -307,7 +307,7 @@ export default function Dashboard({
                                 {/* Formula Pills */}
                                 <div className="flex flex-wrap items-center gap-1.5 mt-3.5 text-[11px] font-bold">
                                     <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
-                                        Cash & Assets: ৳{(Number(stats.totalBalance) + Number(stats.totalAssets)).toLocaleString("en-IN")}
+                                        Cash, Stock & Assets: ৳{(Number(stats.totalBalance) + Number(stats.totalAssets) + Number(stats.shopStockValue || 0)).toLocaleString("en-IN")}
                                     </span>
                                     <span className="text-gray-400">+</span>
                                     <span className="text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg">
@@ -689,6 +689,15 @@ export default function Dashboard({
                         noteColor="text-amber-600"
                         href={route("admin.project-expenses.index")}
                     />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 sm:grid-cols-2 xl:grid-cols-5">
+                    <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Sales · This Month</p><p className="mt-1 text-xl font-black text-indigo-900">{money(stats.shopSales)}</p></div>
+                    <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Profit · This Month</p><p className={`mt-1 text-xl font-black ${Number(stats.shopProfit)>=0?'text-emerald-700':'text-rose-700'}`}>{money(stats.shopProfit)}</p></div>
+                    <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Stock Value</p><p className="mt-1 text-xl font-black text-indigo-900">{money(stats.shopStockValue)}</p></div>
+                    <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Customer Due</p><p className="mt-1 text-xl font-black text-amber-700">{money(stats.shopReceivable)}</p></div>
+                    <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Supplier Due</p><p className="mt-1 text-xl font-black text-rose-700">{money(stats.shopPayable)}</p></div>
+                    <Link href={route('admin.shop.index')} className="text-xs font-extrabold text-indigo-700 hover:underline sm:col-span-2 xl:col-span-5">Open Shop & Inventory →</Link>
                 </div>
 
                 {/* --- Row 3: Operational Stats --- */}

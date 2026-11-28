@@ -96,6 +96,8 @@ const formatFooterText = (text) => {
 // 🟢 Main Print Component
 export default function Print({ invoice, dbSettings }) {
 
+    const projectNames = [...new Set((invoice?.items || []).map(item => item.project?.title).filter(Boolean))];
+
     const settings = {
         show_logo: dbSettings?.show_logo ?? true,
         show_watermark: dbSettings?.show_watermark ?? true,
@@ -193,7 +195,7 @@ export default function Print({ invoice, dbSettings }) {
             </div>
 
             <div className="invoice-container">
-                <Head title={`Invoice - ${invoice.invoice_number}`} />
+                <Head title={`Invoice - ${projectNames.join(', ') || invoice.invoice_number}`} />
 
                 <div className="watermark" style={{ visibility: settings.show_watermark ? 'visible' : 'hidden' }}>UNIBOX</div>
                 {invoice.status === 'paid' && <div className="paid-stamp">PAID</div>}
@@ -232,6 +234,7 @@ export default function Print({ invoice, dbSettings }) {
                             {invoice.items && invoice.items.length > 0 ? invoice.items.map((item, index) => (
                                 <tr key={index}>
                                     <td className="align-top">
+                                        {item.item_name && <strong style={{ display: 'block', marginBottom: '5px' }}>{item.item_name}</strong>}
                                         <div className="html-text-box" style={{ whiteSpace: 'pre-wrap' }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.description || 'No description') }}></div>
                                     </td>
                                     <td className="text-center align-middle">

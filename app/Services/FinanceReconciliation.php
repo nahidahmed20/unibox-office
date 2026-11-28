@@ -21,7 +21,11 @@ class FinanceReconciliation
     public function __construct(array $tables)
     {
         foreach (self::TABLES as $table) {
-            $this->data[$table] = array_column($tables[$table] ?? [], null, 'id');
+            $rows = $tables[$table] ?? [];
+            if (in_array($table, ['transactions', 'vendor_ledgers', 'advance_settlements'], true)) {
+                $rows = array_filter($rows, fn ($row) => empty($row['deleted_at']));
+            }
+            $this->data[$table] = array_column($rows, null, 'id');
         }
     }
 

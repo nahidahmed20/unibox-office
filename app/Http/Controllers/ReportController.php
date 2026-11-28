@@ -23,11 +23,13 @@ use App\Models\Asset;
 use App\Models\Advance;
 use Carbon\Carbon;
 use App\Support\Pagination;
+use App\Services\ShopAccountingSummary;
 
 class ReportController extends Controller
 {
     public function financialPosition()
     {
+        $shopPosition = app(ShopAccountingSummary::class)->between();
         $accounts = Account::where('is_active', true)
             ->orderBy('name')->get(['id', 'name', 'current_balance'])
             ->map(fn ($account) => [
@@ -117,6 +119,10 @@ class ReportController extends Controller
             'name' => $a->name,
             'value' => (float) $a->purchase_price
         ]);
+        $shopProducts = \App\Models\ShopProduct::orderBy('name')->get(['id','name','sku','unit','stock_quantity','cost_price'])->map(fn ($p) => [
+            'name' => $p->name, 'sku' => $p->sku, 'quantity' => (float)$p->stock_quantity, 'stock' => $p->stock_quantity.' '.$p->unit, 'unit' => $p->unit,
+            'unit_cost' => (float)$p->cost_price, 'value' => round((float)$p->stock_quantity * (float)$p->cost_price, 2),
+        ]);
 
         $summary = [
             'investment_gross' => $investmentGross,
@@ -129,6 +135,9 @@ class ReportController extends Controller
             'vendor_due' => $vendorPositions->sum('due'),
             'unpaid_salaries' => (float) $unpaidSalariesTotal,
             'asset_value' => (float) $assetsList->sum('value'),
+            'shop_stock_value' => $shopPosition['stock_value'],
+            'shop_receivable' => $shopPosition['sales_due'],
+            'shop_payable' => $shopPosition['purchase_due'],
             'staff_advance' => $staffAdvances->sum('balance'),
         ];
 
@@ -154,12 +163,13 @@ class ReportController extends Controller
 
         return Inertia::render('Admin/Reports/FinancialPosition', compact(
             'summary', 'accounts', 'clientAdvances', 'vendorPositions', 'clientDues', 'staffAdvances', 'alerts',
-            'unpaidSalariesDetails', 'activeInvestments', 'assetsList' // Added assetsList
+            'unpaidSalariesDetails', 'activeInvestments', 'assetsList', 'shopProducts'
         ));
     }
 
     public function masterSummary(Request $request)
     {
+        $shopSummary = app(ShopAccountingSummary::class)->forRequest($request);
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');
 
@@ -278,11 +288,13 @@ class ReportController extends Controller
             'officeExpensesTotal' => $officeExpensesTotal,
             'sampleExpensesTotal' => $sampleExpensesTotal,
             'payrollTotal' => $payrollTotal,
+            'shopSummary' => $shopSummary,
         ]);
     }
 
     public function financialSummary(Request $request)
     {
+        $shopSummary = app(ShopAccountingSummary::class)->forRequest($request);
         $request->validate([
             'start_date' => ['nullable', 'date'],
             'end_date'   => ['nullable', 'date', 'after_or_equal:start_date'],
@@ -430,10 +442,10 @@ class ReportController extends Controller
             ->whereIn('invoices.id', $validInvoiceIds);
 
         $clientAdvQuery = DB::table('client_advances');
-        $expenseQuery = DB::table('transactions')->where('transactionable_type', \App\Models\Expense::class)->where('type', 'debit');
-        $salaryQuery = DB::table('transactions')->where('transactionable_type', \App\Models\Salary::class)->where('type', 'debit');
-        $cashFlowQuery = DB::table('transactions');
-        $projectCostQuery = DB::table('transactions')->whereIn('transactionable_type', [\App\Models\ProjectExpense::class, \App\Models\VendorPayment::class]);
+        $expenseQuery = DB::table('transactions')->whereNull('deleted_at')->where('transactionable_type', \App\Models\Expense::class)->where('type', 'debit');
+        $salaryQuery = DB::table('transactions')->whereNull('deleted_at')->where('transactionable_type', \App\Models\Salary::class)->where('type', 'debit');
+        $cashFlowQuery = DB::table('transactions')->whereNull('deleted_at');
+        $projectCostQuery = DB::table('transactions')->whereNull('deleted_at')->whereIn('transactionable_type', [\App\Models\ProjectExpense::class, \App\Models\VendorPayment::class]);
 
         $applyPeriod($revenueQuery, 'invoice_date');
         $applyPeriod($receivedQuery, 'invoice_payments.payment_date');
@@ -504,7 +516,7 @@ class ReportController extends Controller
         $applyPeriod($accrualSalaryQuery, 'payment_date');
         $accrualSalaryCost = (float) $accrualSalaryQuery->sum('net_pay');
 
-        $netActualProfit = $accrualRevenue - ($accrualProjectCost + $accrualOfficeCost + $accrualSampleCost + $accrualSalaryCost);
+        $netActualProfit = $accrualRevenue - ($accrualProjectCost + $accrualOfficeCost + $accrualSampleCost + $accrualSalaryCost) + $shopSummary['net_profit'];
 
         $accountBalance = (float) DB::table('accounts')->where('is_active', true)->sum('current_balance');
         $staffAdvance = max((float) DB::table('advance_balances')->selectRaw('COALESCE(SUM(total_given - total_used - total_returned), 0) balance')->value('balance'), 0);
@@ -534,20 +546,83 @@ class ReportController extends Controller
             'accrual_office_cost' => $accrualOfficeCost,
             'accrual_sample_cost' => $accrualSampleCost,
             'accrual_salary_cost' => $accrualSalaryCost,
+            'shop_sales' => $shopSummary['sales'],
+            'shop_cogs' => $shopSummary['cogs'],
+            'shop_expenses' => $shopSummary['shop_expenses'],
+            'shop_damage_loss' => $shopSummary['damage_loss'],
+            'shop_net_profit' => $shopSummary['net_profit'],
+            'shop_stock_value' => $shopSummary['stock_value'],
+            'shop_purchase_total' => $shopSummary['purchases'],
+            'shop_sales_due' => $shopSummary['sales_due'],
+            'shop_purchase_due' => $shopSummary['purchase_due'],
             'net_actual_profit' => $netActualProfit,
 
+            'vendor_due' => (float) DB::table('project_expenses')->sum('due_amount') + (float) DB::table('vendors')->sum('opening_balance') + $shopSummary['purchase_due'],
             'client_due' => max(
                 (float) DB::table('invoices')->whereNull('deleted_at')->whereIn('id', $validInvoiceIds)->sum('grand_total')
                 - (float) DB::table('invoice_payments')->whereIn('invoice_id', $validInvoiceIds)->sum('amount')
-                - (float) DB::table('invoices')->whereNull('deleted_at')->whereIn('id', $validInvoiceIds)->sum('advance_used'),
-            0),
-            'vendor_due' => (float) DB::table('project_expenses')->sum('due_amount') + (float) DB::table('vendors')->sum('opening_balance'),
+                - (float) DB::table('invoices')->whereNull('deleted_at')->whereIn('id', $validInvoiceIds)->sum('advance_used'), 0
+            ) + $shopSummary['sales_due'],
         ];
+
+        $invoicePaymentDetailsQuery = DB::table('invoice_payments')
+            ->join('invoices', 'invoice_payments.invoice_id', '=', 'invoices.id')
+            ->join('clients', 'invoices.client_id', '=', 'clients.id')
+            ->whereNull('invoices.deleted_at')
+            ->select('invoice_payments.payment_date', 'invoices.invoice_number', 'clients.name as client_name', 'clients.company_name', 'invoice_payments.method', 'invoice_payments.amount', 'invoice_payments.note');
+        $applyPeriod($invoicePaymentDetailsQuery, 'invoice_payments.payment_date');
+        $invoicePaymentDetails = $invoicePaymentDetailsQuery->orderBy('invoice_payments.payment_date')->get();
+
+        $projectCostDetailsQuery = DB::table('project_expenses')
+            ->leftJoin('projects', 'project_expenses.project_id', '=', 'projects.id')
+            ->leftJoin('vendors', 'project_expenses.vendor_id', '=', 'vendors.id')
+            ->leftJoin('expense_categories', 'project_expenses.expense_category_id', '=', 'expense_categories.id')
+            ->select('project_expenses.date', 'projects.title as project', 'project_expenses.title', 'expense_categories.name as category', 'vendors.name as vendor', 'project_expenses.total_bill', 'project_expenses.paid_amount', 'project_expenses.due_amount');
+        $applyPeriod($projectCostDetailsQuery, 'project_expenses.date');
+        $projectCostDetails = $projectCostDetailsQuery->orderBy('project_expenses.date')->get();
+
+        $officeExpenseDetailsQuery = DB::table('expenses')
+            ->leftJoin('expense_categories', 'expenses.expense_category_id', '=', 'expense_categories.id')
+            ->where(function ($q) { $q->where('expenses.type', 'office')->orWhereNull('expenses.type'); })
+            ->select('expenses.date', 'expenses.title', 'expense_categories.name as category', 'expenses.amount', 'expenses.bank_charge');
+        $applyPeriod($officeExpenseDetailsQuery, 'expenses.date');
+        $officeExpenseDetails = $officeExpenseDetailsQuery->orderBy('expenses.date')->get();
+
+        $sampleExpenseDetailsQuery = DB::table('expenses')
+            ->leftJoin('expense_categories', 'expenses.expense_category_id', '=', 'expense_categories.id')
+            ->where('expenses.type', 'sample')
+            ->select('expenses.date', 'expenses.title', 'expense_categories.name as category', 'expenses.amount', 'expenses.bank_charge');
+        $applyPeriod($sampleExpenseDetailsQuery, 'expenses.date');
+        $sampleExpenseDetails = $sampleExpenseDetailsQuery->orderBy('expenses.date')->get();
+
+        $payrollDetailsQuery = DB::table('salaries')
+            ->leftJoin('users', 'salaries.user_id', '=', 'users.id')
+            ->select('salaries.month_year', 'users.name as employee', 'salaries.payment_date', 'salaries.net_pay', 'salaries.paid_amount', 'salaries.due_amount', 'salaries.status');
+        if ($request->filled('month')) {
+            [$payYear, $payMonth] = explode('-', $request->month);
+            $payrollDetailsQuery->whereYear(DB::raw('COALESCE(salaries.payment_date, salaries.created_at)'), $payYear)->whereMonth(DB::raw('COALESCE(salaries.payment_date, salaries.created_at)'), $payMonth);
+        } else {
+            if ($request->filled('start_date')) $payrollDetailsQuery->whereDate(DB::raw('COALESCE(salaries.payment_date, salaries.created_at)'), '>=', $request->start_date);
+            if ($request->filled('end_date')) $payrollDetailsQuery->whereDate(DB::raw('COALESCE(salaries.payment_date, salaries.created_at)'), '<=', $request->end_date);
+            if ($request->filled('year') && !$request->filled('start_date') && !$request->filled('end_date')) $payrollDetailsQuery->whereYear(DB::raw('COALESCE(salaries.payment_date, salaries.created_at)'), $request->year);
+        }
+        $payrollDetails = $payrollDetailsQuery->orderBy('salaries.month_year')->get();
+
+        $shopDocumentDetailsQuery = DB::table('shop_documents')->whereIn('type', ['sale', 'purchase']);
+        $applyPeriod($shopDocumentDetailsQuery, 'document_date');
+        $shopDocumentDetails = $shopDocumentDetailsQuery->orderBy('document_date')->get(['document_date','type','reference','party_name','total','paid_amount','due_amount','cost_total']);
 
         return Inertia::render('Admin/Reports/FinancialReports', [
             'clientsReport' => array_values($clientsMap),
             'monthlyReport' => $monthlyData,
             'summary' => $summary,
+            'invoicePaymentDetails' => $invoicePaymentDetails,
+            'projectCostDetails' => $projectCostDetails,
+            'officeExpenseDetails' => $officeExpenseDetails,
+            'sampleExpenseDetails' => $sampleExpenseDetails,
+            'payrollDetails' => $payrollDetails,
+            'shopSummary' => $shopSummary,
+            'shopDocumentDetails' => $shopDocumentDetails,
             'filters' => $request->only(['start_date', 'end_date', 'year', 'month'])
         ]);
     }
@@ -567,6 +642,10 @@ class ReportController extends Controller
             'expense' => [Expense::class, null],
             'sample_expense' => [Expense::class, null],
             'project_expense' => [ProjectExpense::class, null],
+            'shop_sale' => [\App\Models\ShopDocument::class, 'credit'],
+            'shop_purchase' => [\App\Models\ShopDocument::class, 'debit'],
+            'shop_expense' => [\App\Models\ShopExpense::class, 'debit'],
+            'shop_production' => [\App\Models\ShopProduction::class, 'debit'],
             'asset_purchase' => [Asset::class, null],
             'investment_received' => [Investment::class, null],
             'investment_return' => [InvestmentPayment::class, null],
@@ -901,6 +980,9 @@ class ReportController extends Controller
                         : null;
                     $ledger[] = $item;
                 }
+
+                // Keep the running balance calculation chronological, but show the newest events first.
+                $ledger = array_reverse($ledger);
 
                 $summary['net_due'] = $balance;
 
@@ -1869,16 +1951,22 @@ class ReportController extends Controller
 
         $projectQuery = DB::table('project_expenses')
             ->leftJoin('expense_categories', 'project_expenses.expense_category_id', '=', 'expense_categories.id');
+        $shopExpenseQuery = DB::table('shop_expenses');
+        $shopLossQuery = DB::table('shop_stock_movements')->whereIn('kind', ['damage','adjustment']);
 
         if ($startDate) {
             $officeQuery->whereDate('expenses.date', '>=', $startDate);
             $sampleQuery->whereDate('expenses.date', '>=', $startDate);
             $projectQuery->whereDate('project_expenses.date', '>=', $startDate);
+            $shopExpenseQuery->whereDate('expense_date', '>=', $startDate);
+            $shopLossQuery->whereDate('movement_date', '>=', $startDate);
         }
         if ($endDate) {
             $officeQuery->whereDate('expenses.date', '<=', $endDate);
             $sampleQuery->whereDate('expenses.date', '<=', $endDate);
             $projectQuery->whereDate('project_expenses.date', '<=', $endDate);
+            $shopExpenseQuery->whereDate('expense_date', '<=', $endDate);
+            $shopLossQuery->whereDate('movement_date', '<=', $endDate);
         }
 
         $officeByCategory = $officeQuery
@@ -1911,42 +1999,52 @@ class ReportController extends Controller
             ->get()
             ->keyBy('category_name');
 
+        $shopByCategory = $shopExpenseQuery->select('category as category_name', DB::raw('COALESCE(SUM(amount),0) as shop_total'), DB::raw('COUNT(id) as shop_count'))->groupBy('category_name')->get()->keyBy('category_name');
+        $shopDamageTotal = (float) $shopLossQuery->selectRaw('COALESCE(SUM(ABS(quantity_change) * unit_cost),0) as total')->value('total');
+        if ($shopDamageTotal > 0) $shopByCategory->put('Stock damage / adjustment', (object)['category_name'=>'Stock damage / adjustment','shop_total'=>$shopDamageTotal,'shop_count'=>(int)DB::table('shop_stock_movements')->whereIn('kind',['damage','adjustment'])->when($startDate,fn($q)=>$q->whereDate('movement_date','>=',$startDate))->when($endDate,fn($q)=>$q->whereDate('movement_date','<=',$endDate))->count()]);
+
         $allCategories = $officeByCategory->keys()
             ->merge($projectByCategory->keys())
             ->merge($sampleByCategory->keys())
+            ->merge($shopByCategory->keys())
             ->unique();
 
         $categoryRows = [];
         $grandOffice = 0;
         $grandProject = 0;
         $grandSample = 0;
+        $grandShop = 0;
 
         foreach ($allCategories as $catName) {
             $off = $officeByCategory->get($catName);
             $proj = $projectByCategory->get($catName);
             $samp = $sampleByCategory->get($catName);
+            $shop = $shopByCategory->get($catName);
 
             $offAmt = $off ? (float) $off->office_total : 0;
             $projAmt = $proj ? (float) $proj->project_total : 0;
             $sampAmt = $samp ? (float) $samp->sample_total : 0;
-            $totalAmt = $offAmt + $projAmt + $sampAmt;
-            $count = ($off ? (int) $off->office_count : 0) + ($proj ? (int) $proj->project_count : 0) + ($samp ? (int) $samp->sample_count : 0);
+            $shopAmt = $shop ? (float) $shop->shop_total : 0;
+            $totalAmt = $offAmt + $projAmt + $sampAmt + $shopAmt;
+            $count = ($off ? (int) $off->office_count : 0) + ($proj ? (int) $proj->project_count : 0) + ($samp ? (int) $samp->sample_count : 0) + ($shop ? (int) $shop->shop_count : 0);
 
             $grandOffice += $offAmt;
             $grandProject += $projAmt;
             $grandSample += $sampAmt;
+            $grandShop += $shopAmt;
 
             $categoryRows[] = [
                 'category' => $catName,
                 'office_amount' => $offAmt,
                 'sample_amount' => $sampAmt,
                 'project_amount' => $projAmt,
+                'shop_amount' => $shopAmt,
                 'total_amount' => $totalAmt,
                 'entries_count' => $count,
             ];
         }
 
-        $grandTotalExpense = $grandOffice + $grandProject + $grandSample;
+        $grandTotalExpense = $grandOffice + $grandProject + $grandSample + $grandShop;
         usort($categoryRows, fn($a, $b) => $b['total_amount'] <=> $a['total_amount']);
 
         foreach ($categoryRows as &$row) {
@@ -2099,6 +2197,8 @@ class ReportController extends Controller
                 'office_total' => $grandOffice,
                 'sample_total' => $grandSample,
                 'project_total' => $grandProject,
+                'shop_total' => $grandShop - $shopDamageTotal,
+                'shop_damage_total' => $shopDamageTotal,
                 'grand_total' => $grandTotalExpense,
             ],
             'receivableAging' => $receivableAging,

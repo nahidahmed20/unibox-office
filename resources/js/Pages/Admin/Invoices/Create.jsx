@@ -115,6 +115,9 @@ export default function Create({ clients = [], projects = [], nextInvoiceNumber 
     }));
 
     const getAvailableProjectOptions = () => projectOptions;
+    const linkedProjectNames = [...new Set(data.items
+        .map(item => projects.find(project => String(project.id) === String(item.project_id))?.title)
+        .filter(Boolean))];
 
     const updateItem = (index, field, value) => {
         setData(prev => ({
@@ -264,6 +267,7 @@ export default function Create({ clients = [], projects = [], nextInvoiceNumber 
                         </div>
                         <h1 className="text-[28px] sm:text-[32px] font-black text-slate-900 tracking-tight leading-none">Create Invoice</h1>
                         <p className="text-[14.5px] font-bold text-slate-500 mt-2 max-w-md">Pick a client, add the work you did, and send a clean bill.</p>
+                        {linkedProjectNames.length > 0 && <p className="mt-2 text-[13px] font-extrabold text-indigo-700"><i className="fa-solid fa-layer-group mr-1.5"></i>Invoice project: {linkedProjectNames.join(', ')}</p>}
                     </div>
                     <div className="flex items-center gap-6">
                         <div className="text-right hidden sm:block">

@@ -9,6 +9,23 @@ use Illuminate\Support\Facades\Storage;
 
 class ChallanSettingController extends Controller
 {
+    public function media(string $asset)
+    {
+        $column = match ($asset) {
+            'logo' => 'logo',
+            'signature' => 'authorized_signature',
+            default => abort(404),
+        };
+
+        $settings = ChallanSetting::first();
+        $path = $settings?->{$column};
+        abort_unless($path && Storage::disk('public')->exists($path), 404);
+
+        return Storage::disk('public')->response($path, basename($path), [
+            'Cache-Control' => 'public, max-age=3600',
+        ]);
+    }
+
     public function index()
     {
         $settings = ChallanSetting::first() ?? new ChallanSetting();

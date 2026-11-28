@@ -6,6 +6,7 @@ use App\Models\{Account, Invoice, ProjectExpense, Expense, Investment, EmployeeP
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Services\ShopAccountingSummary;
 
 class DashboardController extends Controller
 {
@@ -46,8 +47,9 @@ class DashboardController extends Controller
         $employeeAdvance = max((float) AdvanceBalance::selectRaw('COALESCE(SUM(total_given - total_used - total_returned), 0) as balance')->value('balance'), 0);
         $vendorAdvance = Vendor::sum('wallet_balance');
         $totalAssets = Asset::sum('purchase_price');
+        $shopAll = app(ShopAccountingSummary::class)->between();
 
-        $vendorDue = ProjectExpense::sum('due_amount') + Vendor::sum('opening_balance');
+        $vendorDue = ProjectExpense::sum('due_amount') + Vendor::sum('opening_balance') + $shopAll['purchase_due'];
         $vendorPaid = ProjectExpense::sum('paid_amount');
 
         $actualInvestmentBalance = Investment::withSum('payments as returned_principal', 'principal_amount')
@@ -58,10 +60,11 @@ class DashboardController extends Controller
 
         // 3. Receivables & Market Payables (Vendors and Market Liabilities)
         // Keep gross invoice receivables here; unused client advances are already a separate payable.
-        $totalReceivables = $totalClientDue + $employeeAdvance + $vendorAdvance;
+        $totalReceivables = $totalClientDue + $employeeAdvance + $vendorAdvance + $shopAll['sales_due'];
         $totalPayables = $vendorDue + $clientAdvance + $unpaidSalaries;
 
         // 4. Monthly Operational Data
+        $shopMonth = app(ShopAccountingSummary::class)->between(now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString());
         $monthlyRevenue = Invoice::whereIn('id', $validInvoiceIds)
             ->whereMonth('invoice_date', $currentMonth)
             ->whereYear('invoice_date', $currentYear)
@@ -104,7 +107,7 @@ class DashboardController extends Controller
         $totalAccountBalance = Account::where('is_active', true)->sum('current_balance');
         $availableBalance = $totalAccountBalance;
 
-        $totalCompanyAssets = $totalAccountBalance + $totalAssets + $totalReceivables;
+        $totalCompanyAssets = $totalAccountBalance + $totalAssets + $shopAll['stock_value'] + $totalReceivables;
         $overallNetWorth = $totalCompanyAssets - $totalPayables;
 
         $stats = [
@@ -130,6 +133,14 @@ class DashboardController extends Controller
             'employeeAdvance' => $employeeAdvance,
             'vendorAdvance' => $vendorAdvance,
             'totalAssets' => $totalAssets,
+            'shopStockValue' => $shopAll['stock_value'],
+            'shopReceivable' => $shopAll['sales_due'],
+            'shopPayable' => $shopAll['purchase_due'],
+            'shopSales' => $shopMonth['sales'],
+            'shopCogs' => $shopMonth['cogs'],
+            'shopExpenses' => $shopMonth['shop_expenses'],
+            'shopDamageLoss' => $shopMonth['damage_loss'],
+            'shopProfit' => $shopMonth['net_profit'],
             'totalInvestment' => $actualInvestmentBalance,
 
             'vendorPaid' => $vendorPaid,

@@ -46,13 +46,14 @@ export default function ExpenseAnalysis({
     const exportConfig = useMemo(() => {
         if (activeTab === 'expense_category') {
             return {
-                headers: ['Category Name', 'Entries Count', 'Office Expense (Tk)', 'Sample Expense (Tk)', 'Project Expense (Tk)', 'Total Expense (Tk)', 'Share %'],
+                headers: ['Category Name', 'Entries Count', 'Office Expense (Tk)', 'Sample Expense (Tk)', 'Project Expense (Tk)', 'Shop Expense / Damage (Tk)', 'Total Expense (Tk)', 'Share %'],
                 rows: categoryRows.map(r => [
                     r.category || '—',
                     r.entries_count || 0,
                     Number(r.office_amount || 0),
                     Number(r.sample_amount || 0),
                     Number(r.project_amount || 0),
+                    Number(r.shop_amount || 0),
                     Number(r.total_amount || 0),
                     `${r.percentage || 0}%`
                 ]),
@@ -267,6 +268,10 @@ export default function ExpenseAnalysis({
                                     <Taka className="text-[18px]" />{Number(expenseSummary.project_total || 0).toLocaleString('en-IN')}
                                 </div>
                             </div>
+                            <div className="rounded-2xl border border-purple-100 bg-gradient-to-br from-white to-purple-50/50 p-5 shadow-sm">
+                                <div className="text-[11px] font-bold uppercase tracking-wider text-purple-700 mb-1">Shop Expenses + Damage</div>
+                                <div className="text-[24px] font-black text-purple-900 tabular-nums"><Taka className="text-[18px]" />{(Number(expenseSummary.shop_total || 0)+Number(expenseSummary.shop_damage_total || 0)).toLocaleString('en-IN')}</div>
+                            </div>
                             <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-white to-indigo-50/70 p-5 shadow-sm">
                                 <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 mb-1">Combined Total Expense</div>
                                 <div className="text-[24px] font-black text-indigo-900 tabular-nums">
@@ -286,6 +291,7 @@ export default function ExpenseAnalysis({
                                             <th className="px-6 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Office Expense</th>
                                             <th className="px-6 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Sample Expense</th>
                                             <th className="px-6 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Project Expense</th>
+                                            <th className="px-6 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Shop Expense / Damage</th>
                                             <th className="px-6 py-4 text-right text-[11px] font-extrabold text-[#64748B] uppercase">Total Amount</th>
                                             <th className="px-6 py-4 text-left text-[11px] font-extrabold text-[#64748B] uppercase w-56">Share %</th>
                                         </tr>
@@ -314,6 +320,9 @@ export default function ExpenseAnalysis({
                                                         <td className="px-6 py-4 text-right font-semibold text-amber-700 tabular-nums">
                                                             {row.project_amount > 0 ? <><Taka />{Number(row.project_amount).toLocaleString('en-IN')}</> : '-'}
                                                         </td>
+                                                        <td className="px-6 py-4 text-right font-semibold text-purple-700 tabular-nums">
+                                                            {row.shop_amount > 0 ? <><Taka />{Number(row.shop_amount).toLocaleString('en-IN')}</> : '-'}
+                                                        </td>
                                                         <td className="px-6 py-4 text-right font-black text-slate-900 tabular-nums text-[15px]">
                                                             <Taka />{Number(row.total_amount).toLocaleString('en-IN')}
                                                         </td>
@@ -337,13 +346,14 @@ export default function ExpenseAnalysis({
                                                     <td className="px-6 py-4 text-right text-blue-300 tabular-nums"><Taka />{Number(expenseSummary.office_total || 0).toLocaleString('en-IN')}</td>
                                                     <td className="px-6 py-4 text-right text-emerald-300 tabular-nums"><Taka />{Number(expenseSummary.sample_total || 0).toLocaleString('en-IN')}</td>
                                                     <td className="px-6 py-4 text-right text-amber-300 tabular-nums"><Taka />{Number(expenseSummary.project_total || 0).toLocaleString('en-IN')}</td>
+                                                    <td className="px-6 py-4 text-right text-purple-300 tabular-nums"><Taka />{(Number(expenseSummary.shop_total || 0)+Number(expenseSummary.shop_damage_total || 0)).toLocaleString('en-IN')}</td>
                                                     <td className="px-6 py-4 text-right text-emerald-400 text-[16px] tabular-nums"><Taka />{Number(expenseSummary.grand_total || 0).toLocaleString('en-IN')}</td>
                                                     <td className="px-6 py-4 text-right text-indigo-300">100%</td>
                                                 </tr>
                                             </>
                                         ) : (
                                             <tr>
-                                                <td colSpan="8" className="px-6 py-20 text-center text-gray-500 font-bold">No expense records found.</td>
+                                                <td colSpan="9" className="px-6 py-20 text-center text-gray-500 font-bold">No expense records found.</td>
                                             </tr>
                                         )}
                                     </tbody>

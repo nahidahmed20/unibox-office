@@ -43,6 +43,10 @@ export default function TransactionsReport({ transactions = { data: [], links: [
     // --- Source Type Styling ---
     const sourceMeta = {
         project_expense: { label: 'Project Expense', className: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+        shop_sale: { label: 'Shop Sale Received', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        shop_purchase: { label: 'Shop Purchase Payment', className: 'bg-orange-50 text-orange-700 border-orange-200' },
+        shop_expense: { label: 'Shop Operating Expense', className: 'bg-purple-50 text-purple-700 border-purple-200' },
+        shop_production: { label: 'Shop Production Direct Cost', className: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200' },
         asset_purchase: { label: 'Asset Purchase', className: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
         investment_received: { label: 'Investment Received', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
         investment_return: { label: 'Investment Return', className: 'bg-amber-50 text-amber-700 border-amber-200' },

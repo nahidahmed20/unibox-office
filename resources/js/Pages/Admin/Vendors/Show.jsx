@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import Swal from 'sweetalert2';
 import TableExportButtons from '@/Components/TableExportButtons';
 import AccountAllocationFields from '@/Components/AccountAllocationFields';
@@ -83,6 +83,34 @@ export default function Show({ vendor, payments = [], ledgers = [], bills = [], 
     const isSuperAdmin = auth?.roles?.includes('Super Admin') || auth?.roles?.includes('super-admin');
 
     const [activeTab, setActiveTab] = useState('statement');
+    const [editingAdvance, setEditingAdvance] = useState(null);
+    const advanceForm = useForm({ amount: '', date: '', description: '' });
+
+    const openAdvanceEditor = (ledger) => {
+        setEditingAdvance(ledger);
+        advanceForm.setData({ amount: ledger.amount, date: ledger.date || ledger.created_at?.slice(0, 10) || '', description: ledger.description || '' });
+        advanceForm.clearErrors();
+    };
+
+    const saveAdvanceEdit = (event) => {
+        event.preventDefault();
+        advanceForm.patch(route('admin.vendors.advances.update', [vendor.id, editingAdvance.id]), {
+            preserveScroll: true,
+            onSuccess: () => { setEditingAdvance(null); Swal.fire({ icon: 'success', title: 'Advance updated', timer: 1500, showConfirmButton: false }); },
+            onError: (errors) => { if (errors.error) Swal.fire('Cannot update advance', errors.error, 'error'); },
+        });
+    };
+
+    const deleteAdvance = (ledger) => {
+        Swal.fire({ title: 'Delete this advance?', text: 'Its account or staff advance balance will be restored. Used advances must be reversed first.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Delete advance', confirmButtonColor: '#e11d48' }).then(result => {
+            if (!result.isConfirmed) return;
+            router.delete(route('admin.vendors.advances.destroy', [vendor.id, ledger.id]), {
+                preserveScroll: true,
+                onSuccess: () => Swal.fire({ icon: 'success', title: 'Advance deleted', timer: 1500, showConfirmButton: false }),
+                onError: (errors) => { if (errors.error) Swal.fire('Cannot delete advance', errors.error, 'error'); },
+            });
+        });
+    };
 
     // Void Modal State
     const [showVoidModal, setShowVoidModal] = useState(false);
@@ -645,6 +673,7 @@ export default function Show({ vendor, payments = [], ledgers = [], bills = [], 
                                         <th className="px-6 py-4.5">Transaction Type</th>
                                         <th className="px-6 py-4.5">Wallet Description / Context</th>
                                         <th className="px-6 py-4.5 text-right">Amount</th>
+                                        <th className="px-6 py-4.5 text-right">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="text-[13.5px] text-gray-800 divide-y divide-gray-100">
@@ -665,9 +694,15 @@ export default function Show({ vendor, payments = [], ledgers = [], bills = [], 
                                             <td className={`px-6 py-4 text-right font-black text-[18px] align-top tabular-nums ${l.type === 'credit' ? 'text-emerald-600 bg-emerald-50/30' : 'text-rose-600 bg-rose-50/30'}`}>
                                                 {l.type === 'credit' ? '+' : '-'} <Taka className="ml-0.5 text-sm"/> {Number(l.amount).toLocaleString('en-IN')}
                                             </td>
+                                            <td className="px-4 py-4 text-right align-top">
+                                                {l.type === 'credit' && l.is_advance_entry && <div className="flex justify-end gap-2">
+                                                    <button type="button" onClick={() => openAdvanceEditor(l)} title="Edit advance" className="h-9 w-9 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"><i className="fa-solid fa-pen-to-square" /></button>
+                                                    <button type="button" onClick={() => deleteAdvance(l)} title="Delete advance" className="h-9 w-9 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"><i className="fa-solid fa-trash" /></button>
+                                                </div>}
+                                            </td>
                                         </tr>
                                     )) : (
-                                        <tr><td colSpan="4" className="px-6 py-20 text-center text-gray-400 font-bold text-[15px]"><i className="fa-solid fa-wallet text-4xl mb-4 block text-gray-200"></i>No wallet transactions found.</td></tr>
+                                        <tr><td colSpan="5" className="px-6 py-20 text-center text-gray-400 font-bold text-[15px]"><i className="fa-solid fa-wallet text-4xl mb-4 block text-gray-200"></i>No wallet transactions found.</td></tr>
                                     )}
                                 </tbody>
                             </table>
@@ -676,6 +711,35 @@ export default function Show({ vendor, payments = [], ledgers = [], bills = [], 
                 </div>
 
             </div>
+
+            {editingAdvance && (
+                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+                    <form onSubmit={saveAdvanceEdit} className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
+                        <div className="mb-5 flex items-center justify-between">
+                            <h3 className="text-lg font-black text-slate-900">Edit vendor advance</h3>
+                            <button type="button" onClick={() => setEditingAdvance(null)} className="h-9 w-9 rounded-full text-slate-500 hover:bg-slate-100"><i className="fa-solid fa-xmark" /></button>
+                        </div>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <label className="text-xs font-bold text-slate-600">Amount
+                                <input type="number" min="0.01" step="0.01" required value={advanceForm.data.amount} onChange={e => advanceForm.setData('amount', e.target.value)} className="mt-1 w-full rounded-lg border-slate-300 text-sm font-bold" />
+                                {advanceForm.errors.amount && <span className="mt-1 block text-rose-600">{advanceForm.errors.amount}</span>}
+                            </label>
+                            <label className="text-xs font-bold text-slate-600">Date
+                                <input type="date" required value={advanceForm.data.date || ''} onChange={e => advanceForm.setData('date', e.target.value)} className="mt-1 w-full rounded-lg border-slate-300 text-sm font-bold" />
+                                {advanceForm.errors.date && <span className="mt-1 block text-rose-600">{advanceForm.errors.date}</span>}
+                            </label>
+                        </div>
+                        <label className="mt-4 block text-xs font-bold text-slate-600">Description
+                            <textarea rows="3" value={advanceForm.data.description} onChange={e => advanceForm.setData('description', e.target.value)} className="mt-1 w-full rounded-lg border-slate-300 text-sm" />
+                        </label>
+                        {advanceForm.errors.error && <p className="mt-3 text-sm font-bold text-rose-600">{advanceForm.errors.error}</p>}
+                        <div className="mt-6 flex justify-end gap-3">
+                            <button type="button" onClick={() => setEditingAdvance(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">Cancel</button>
+                            <button type="submit" disabled={advanceForm.processing} className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-60">{advanceForm.processing ? 'Saving…' : 'Save changes'}</button>
+                        </div>
+                    </form>
+                </div>
+            )}
 
             {/* --- 🚨 PREMIUM VOID PAYMENT CONFIRMATION MODAL --- */}
             {showVoidModal && paymentToVoid && (

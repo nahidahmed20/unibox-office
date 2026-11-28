@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\UsefulLink;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Illuminate\Http\JsonResponse;
 
 class UsefulLinkController extends Controller
 {
@@ -36,6 +37,7 @@ class UsefulLinkController extends Controller
             ->orderByDesc('id')
             ->paginate(30)
             ->withQueryString();
+        $links->getCollection()->each(fn ($link) => $link->setAttribute('has_password', filled($link->getRawOriginal('password'))));
 
         // Get Pinned links separately for quick highlights
         $pinnedLinks = UsefulLink::with('creator:id,name')
@@ -43,6 +45,7 @@ class UsefulLinkController extends Controller
             ->latest('updated_at')
             ->take(8)
             ->get();
+        $pinnedLinks->each(fn ($link) => $link->setAttribute('has_password', filled($link->getRawOriginal('password'))));
 
         // Standard default categories + any existing categories in database
         $defaultCategories = [
@@ -91,16 +94,18 @@ class UsefulLinkController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'url' => 'required|string|max:2000',
+            'url' => 'nullable|string|max:2000',
             'category' => 'required|string|max:100',
             'username_or_email' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:3000',
             'is_pinned' => 'nullable|boolean',
+            'password' => 'nullable|string|max:4096',
         ]);
 
-        $validated['url'] = $this->normalizeUrl($validated['url']);
+        $validated['url'] = filled($validated['url'] ?? null) ? $this->normalizeUrl($validated['url']) : '';
         $validated['created_by'] = auth()->id();
         $validated['is_pinned'] = (bool)($request->input('is_pinned', false));
+        if (blank($validated['password'] ?? null)) unset($validated['password']);
 
         UsefulLink::create($validated);
 
@@ -114,15 +119,20 @@ class UsefulLinkController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'url' => 'required|string|max:2000',
+            'url' => 'nullable|string|max:2000',
             'category' => 'required|string|max:100',
             'username_or_email' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:3000',
             'is_pinned' => 'nullable|boolean',
+            'password' => 'nullable|string|max:4096',
+            'remove_password' => 'nullable|boolean',
         ]);
 
-        $validated['url'] = $this->normalizeUrl($validated['url']);
+        $validated['url'] = filled($validated['url'] ?? null) ? $this->normalizeUrl($validated['url']) : '';
         $validated['is_pinned'] = (bool)($request->input('is_pinned', false));
+        if (!empty($validated['remove_password'])) $validated['password'] = null;
+        elseif (blank($validated['password'] ?? null)) unset($validated['password']);
+        unset($validated['remove_password']);
 
         $usefulLink->update($validated);
 
@@ -140,6 +150,12 @@ class UsefulLinkController extends Controller
 
         $statusMsg = $usefulLink->is_pinned ? 'Link pinned to top!' : 'Link unpinned.';
         return redirect()->back()->with('success', $statusMsg);
+    }
+
+    public function revealPassword(UsefulLink $usefulLink): JsonResponse
+    {
+        if (blank($usefulLink->password)) abort(404);
+        return response()->json(['password' => $usefulLink->password])->header('Cache-Control', 'no-store, private');
     }
 
     /**

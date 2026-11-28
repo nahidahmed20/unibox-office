@@ -252,6 +252,7 @@ class ProjectExpenseController extends Controller
     {
         $bill = (float) ($validated['total_bill'] ?? 0);
         $totalPaid = (float) ($validated['paid_amount'] ?? 0);
+        $staffAdvancePaid = round((float) ($validated['staff_advance_amount'] ?? 0), 2);
         $vendorId = $validated['vendor_id'] ?? null;
         $validated['pay_type'] = $validated['pay_type'] ?? 'account';
         $charge = round((float) ($validated['bank_charge'] ?? 0), 2);
@@ -275,6 +276,11 @@ class ProjectExpenseController extends Controller
         }
         $walletDeduction = ($validated['pay_type'] ?? null) === 'wallet' ? min($actualExpensePaid, $requestedWalletDeduction) : 0;
         $cashDeduction = ($validated['pay_type'] ?? null) === 'wallet' ? max($actualExpensePaid - $walletDeduction, 0) : $totalPaid;
+        if (($validated['pay_type'] ?? null) === 'account' && $staffAdvancePaid > 0) {
+            if (empty($validated['advance_user_id'])) throw new \Exception('Please select the staff member whose advance will be used.');
+            if ($staffAdvancePaid > min($actualExpensePaid, $totalPaid)) throw new \Exception('Staff advance cannot exceed the amount paid.');
+            $cashDeduction = $totalPaid - $staffAdvancePaid;
+        }
         $completeAccountAllocations = collect($validated['account_payments'] ?? [])
             ->filter(fn ($row) => !empty($row['account_id']) && (float) ($row['amount'] ?? 0) > 0)
             ->values()
@@ -298,22 +304,22 @@ class ProjectExpenseController extends Controller
                 $charge = array_sum(array_column($allocations, 'bank_charge'));
             }
             if ($payType === 'advance' && empty($validated['advance_user_id'])) throw new \Exception('Please select an Advance User.');
-        } else {
+        } elseif ($staffAdvancePaid <= 0) {
             $validated['pay_type'] = null;
             $validated['account_id'] = null;
             $validated['advance_user_id'] = null;
         }
 
-        if (($validated['pay_type'] ?? null) === 'account') $validated['advance_user_id'] = null;
+        if (($validated['pay_type'] ?? null) === 'account' && $staffAdvancePaid <= 0) $validated['advance_user_id'] = null;
         if (($validated['pay_type'] ?? null) === 'advance') $validated['account_id'] = null;
         if ($overpayment > 0 && !$vendor && empty($validated['return_account_id'])) throw new \Exception('Select a return account for the excess payment.');
 
-        $insertData = collect($validated)->except(['pay_type', 'return_account_id', 'account_payments', 'vendor_advance_mode', 'vendor_advance_amount'])->toArray();
+        $insertData = collect($validated)->except(['pay_type', 'return_account_id', 'account_payments', 'vendor_advance_mode', 'vendor_advance_amount', 'staff_advance_amount'])->toArray();
         $dataToSave = [
             ...$insertData,
             'paid_amount'    => $actualExpensePaid,
             'payment_amount' => $actualExpensePaid,
-            'advance_amount' => ($validated['pay_type'] ?? null) === 'advance' ? $cashDeduction : 0,
+            'advance_amount' => ($validated['pay_type'] ?? null) === 'advance' ? $cashDeduction : $staffAdvancePaid,
             'bank_charge' => $charge,
             'payee_name' => $validated['payee_name'] ?? $vendor?->name,
             'due_amount'     => round($bill - $actualExpensePaid, 2),
@@ -354,6 +360,9 @@ class ProjectExpenseController extends Controller
             } elseif ($payType === 'advance') {
                 app(\App\Services\AdvanceSettlementService::class)->consume($expense, $validated['advance_user_id'], $cashDeduction);
             }
+        }
+        if ($staffAdvancePaid > 0 && ($validated['pay_type'] ?? null) === 'account') {
+            app(\App\Services\AdvanceSettlementService::class)->consume($expense, $validated['advance_user_id'], $staffAdvancePaid);
         }
 
         // 3. Handle Overpayment (Excess Cash returns to Wallet or Bank)
@@ -445,15 +454,10 @@ class ProjectExpenseController extends Controller
             'pay_type'            => 'nullable|in:account,advance,wallet',
             'vendor_advance_mode' => 'nullable|in:automatic,manual',
             'vendor_advance_amount' => 'nullable|numeric|decimal:0,2|min:0',
+            'staff_advance_amount' => 'nullable|numeric|decimal:0,2|min:0',
             'return_account_id'   => 'nullable|exists:accounts,id',
             'account_payments' => 'nullable|array',
         ]);
-
-        if ((float) $validated['total_bill'] > (float) ($validated['paid_amount'] ?? 0) && empty($validated['vendor_id'])) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'vendor_id' => 'Select a vendor when the bill has an outstanding due.',
-            ]);
-        }
 
         return $validated;
     }

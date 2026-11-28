@@ -11,12 +11,15 @@ const holdings = [
     ['vendor_advance', 'Vendor advance', 'fa-hand-holding-dollar', 'amber', 'Unused money held in vendor wallets'],
     ['staff_advance', 'Staff advance', 'fa-user-clock', 'orange', 'Outstanding advance currently with staff'],
     ['asset_value', 'Asset value', 'fa-boxes-stacked', 'violet', 'Total purchase value of recorded assets'],
+    ['shop_stock_value', 'Shop inventory', 'fa-shop', 'indigo', 'Current inventory value at average cost'],
+    ['shop_receivable', 'Shop receivable', 'fa-cash-register', 'cyan', 'Unpaid shop sales'],
 ];
 
 const obligations = [
     ['investment_balance', 'Net investment', 'fa-arrow-trend-up', 'indigo', 'Gross investment less returned principal'],
     ['client_advance', 'Client advance', 'fa-wallet', 'cyan', 'Unused advance received from clients'],
     ['vendor_due', 'Vendor payable', 'fa-truck-field', 'rose', 'Opening and project bills still payable'],
+    ['shop_payable', 'Shop supplier payable', 'fa-store', 'rose', 'Unpaid shop purchases'],
     ['unpaid_salaries', 'Unpaid salaries', 'fa-users-slash', 'rose', 'Pending staff salary payments'],
 ];
 
@@ -108,7 +111,7 @@ function Breakdown({ title, icon, rows, columns, empty = 'No records found' }) {
     );
 }
 
-export default function FinancialPosition({ summary = {}, accounts = [], clientAdvances = [], vendorPositions = [], clientDues = [], staffAdvances = [], alerts = [], unpaidSalariesDetails = [], activeInvestments = [], assetsList = [] }) {
+export default function FinancialPosition({ summary = {}, accounts = [], clientAdvances = [], vendorPositions = [], clientDues = [], staffAdvances = [], alerts = [], unpaidSalariesDetails = [], activeInvestments = [], assetsList = [], shopProducts = [] }) {
     
     // 🟢 Net Worth / Position Calculation
     const totalHoldings = useMemo(() => {
@@ -222,6 +225,7 @@ export default function FinancialPosition({ summary = {}, accounts = [], clientA
                     
                     {/* 🟢 NEW: Assets Breakdown */}
                     <Breakdown title="Company Assets" icon="fa-boxes-stacked" rows={assetsList} columns={[{ key: 'name', label: 'Asset Name' }, { key: 'value', label: 'Purchase Value', number: true, highlight: 'text-violet-700' }]} empty="No assets recorded." />
+                    <Breakdown title="Shop inventory at average cost" icon="fa-shop" rows={shopProducts.filter(row => row.quantity > 0)} columns={[{ key: 'name', label: 'Product' }, { key: 'stock', label: 'On hand' }, { key: 'unit_cost', label: 'Avg cost', number: true }, { key: 'value', label: 'Stock value', number: true, highlight: 'text-indigo-700' }]} empty="No shop stock recorded." />
                 </div>
             </section>
         </div>

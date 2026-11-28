@@ -35,6 +35,7 @@ class TransactionController extends Controller
             $q->selectRaw("SUM(CASE WHEN type = 'credit' THEN amount ELSE -amount END)")
               ->from('transactions as t2')
               ->whereColumn('t2.account_id', 'transactions.account_id')
+              ->whereNull('t2.deleted_at')
               ->where(function ($q2) {
                   // Add all transactions from previous dates
                   $q2->whereColumn('t2.transaction_date', '<', 'transactions.transaction_date')

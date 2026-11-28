@@ -132,8 +132,18 @@ class EnsureAdminPermission
     ];
 
     private const SPECIAL_PERMISSIONS = [
+        'admin.shop.index' => ['view_finance'],
+        'admin.shop.products.store' => ['view_finance'],
+        'admin.shop.products.update' => ['view_finance'],
+        'admin.shop.purchases.store' => ['view_finance'],
+        'admin.shop.sales.store' => ['view_finance'],
+        'admin.shop.productions.store' => ['view_finance'],
+        'admin.shop.adjustments.store' => ['view_finance'],
+        'admin.shop.expenses.store' => ['view_finance'],
+        'admin.shop.documents.payments.store' => ['view_finance'],
         'admin.projects.update-status' => ['edit_project'],
         'admin.challans.print' => ['view_challan', 'view_office'],
+        'admin.challan-settings.media' => ['view_challan', 'view_office'],
         'admin.vendors.payments.bank-charge' => ['edit_vendor'],
         'admin.vendors.payments.void' => ['delete_vendor_payment', 'edit_vendor'],
         'admin.vendors.payments.index' => ['view_pay_vendor', 'view_vendors'],
@@ -151,6 +161,7 @@ class EnsureAdminPermission
         'admin.project-expenses.move-to-wallet' => ['edit_project_expense'],
         'admin.sample-expenses.update-status' => ['edit_expense'],
         'admin.useful-links.toggle-pin' => ['manage_useful_links'],
+        'admin.useful-links.password' => ['manage_useful_links'],
         'admin.invoice-settings.index' => ['view_settings'],
         'admin.invoice-settings.update' => ['manage_invoice_settings'],
         'admin.challan-settings.index' => ['view_settings'],

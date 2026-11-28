@@ -3,6 +3,7 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, useForm, router } from '@inertiajs/react';
 import Swal from 'sweetalert2';
 import CustomSelect from '@/Components/CustomSelect';
+import axios from 'axios';
 
 export default function Index({
     links = { data: [], links: [] },
@@ -18,6 +19,8 @@ export default function Index({
     const [showModal, setShowModal] = useState(false);
     const [editingLink, setEditingLink] = useState(null);
     const [copiedId, setCopiedId] = useState(null);
+    const [revealedPasswords, setRevealedPasswords] = useState({});
+    const [revealingId, setRevealingId] = useState(null);
 
     const isFirstRender = useRef(true);
 
@@ -28,6 +31,8 @@ export default function Index({
         category: 'General',
         custom_category: '',
         username_or_email: '',
+        password: '',
+        remove_password: false,
         notes: '',
         is_pinned: false,
     });
@@ -68,6 +73,8 @@ export default function Index({
             category: selectedCategory !== 'All' ? selectedCategory : 'General',
             custom_category: '',
             username_or_email: '',
+            password: '',
+            remove_password: false,
             notes: '',
             is_pinned: false,
         });
@@ -85,6 +92,8 @@ export default function Index({
             category: categories.includes(link.category) ? link.category : 'Custom',
             custom_category: categories.includes(link.category) ? '' : link.category,
             username_or_email: link.username_or_email || '',
+            password: '',
+            remove_password: false,
             notes: link.notes || '',
             is_pinned: Boolean(link.is_pinned),
         });
@@ -205,6 +214,22 @@ export default function Index({
             icon: 'success',
             title: `${label} copied to clipboard!`,
         });
+    };
+
+    const handleRevealPassword = async (link) => {
+        if (revealedPasswords[link.id]) {
+            setRevealedPasswords(current => ({ ...current, [link.id]: null }));
+            return;
+        }
+        try {
+            setRevealingId(link.id);
+            const response = await axios.post(route('admin.useful-links.password', link.id));
+            setRevealedPasswords(current => ({ ...current, [link.id]: response.data.password }));
+        } catch {
+            Swal.fire({ icon: 'error', title: 'Could not reveal password', text: 'Check your access and try again.' });
+        } finally {
+            setRevealingId(null);
+        }
     };
 
     // Category style & icon helper
@@ -584,6 +609,13 @@ export default function Index({
                                             </div>
                                         )}
 
+                                        {item.has_password && <div className="mt-2 flex items-center gap-2 rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-2">
+                                            <i className="fa-solid fa-lock text-rose-500" />
+                                            <span className="min-w-0 flex-1 truncate font-mono text-xs text-slate-700">{revealedPasswords[item.id] || '••••••••••••'}</span>
+                                            <button type="button" onClick={() => handleRevealPassword(item)} disabled={revealingId === item.id} className="text-xs font-bold text-indigo-700 hover:text-indigo-900">{revealingId === item.id ? 'Loading…' : revealedPasswords[item.id] ? 'Hide' : 'Reveal'}</button>
+                                            {revealedPasswords[item.id] && <button type="button" onClick={() => handleCopy(revealedPasswords[item.id], `pass-${item.id}`, 'Password')} className="text-slate-500 hover:text-slate-900" title="Copy password"><i className="fa-regular fa-copy" /></button>}
+                                        </div>}
+
                                         {/* Notes / Instructions (if provided) */}
                                         {item.notes && (
                                             <div className="mt-2.5 rounded-xl bg-amber-50/50 border border-amber-100/60 p-2.5 text-xs text-slate-600 leading-relaxed whitespace-pre-line line-clamp-3">
@@ -667,9 +699,12 @@ export default function Index({
                                                             {item.username_or_email}
                                                             <i className="fa-regular fa-copy text-[10px] text-gray-400"></i>
                                                         </span>
-                                                    ) : (
-                                                        <span className="text-gray-300">-</span>
-                                                    )}
+                                                    ) : <span className="text-gray-300">-</span>}
+                                                    {item.has_password && <div className="mt-1 flex items-center gap-2 text-xs">
+                                                        <span className="text-rose-600">🔒 Saved</span>
+                                                        <button type="button" onClick={() => handleRevealPassword(item)} className="font-bold text-indigo-600">{revealedPasswords[item.id] ? 'Hide' : 'Reveal'}</button>
+                                                        {revealedPasswords[item.id] && <button type="button" onClick={() => handleCopy(revealedPasswords[item.id], `tbl-pass-${item.id}`, 'Password')} className="text-slate-500"><i className="fa-regular fa-copy" /></button>}
+                                                    </div>}
                                                 </td>
                                                 <td className="px-4 py-3 text-gray-500 max-w-xs truncate" title={item.notes}>
                                                     {item.notes || '-'}
@@ -803,15 +838,14 @@ export default function Index({
                                 {/* URL */}
                                 <div>
                                     <label className="block text-[12px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Website / Resource URL <span className="text-rose-500">*</span>
+                                        Website / Resource URL <span className="text-slate-400 font-normal lowercase">(optional for email accounts)</span>
                                     </label>
                                     <div className="relative">
                                         <input
                                             type="text"
-                                            required
                                             value={data.url}
                                             onChange={(e) => setData('url', e.target.value)}
-                                            placeholder="e.g. https://vat.gov.bd or drive.google.com/..."
+                                            placeholder="Optional — e.g. gmail.com"
                                             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none shadow-sm transition-all font-mono"
                                         />
                                     </div>
@@ -858,6 +892,13 @@ export default function Index({
                                         placeholder="e.g. unibox_admin, 01700000000"
                                         className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none shadow-sm transition-all font-mono"
                                     />
+                                </div>
+
+                                <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4">
+                                    <label className="block text-[12px] font-bold uppercase tracking-wider text-slate-700 mb-1.5">Password <span className="font-normal normal-case text-slate-500">(optional, encrypted)</span></label>
+                                    <input type="password" autoComplete="new-password" value={data.password} onChange={e => setData('password', e.target.value)} placeholder={editingLink?.has_password ? 'Saved password is hidden; leave blank to keep it' : 'Enter password'} className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono text-slate-800 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100" />
+                                    {editingLink?.has_password && <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-rose-700"><input type="checkbox" checked={Boolean(data.remove_password)} onChange={e => setData('remove_password', e.target.checked)} />Remove saved password</label>}
+                                    <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Stored encrypted in the database. It stays hidden until you press Reveal. Access is limited to users with Manage Useful Links permission.</p>
                                 </div>
 
                                 {/* Notes / Instructions */}

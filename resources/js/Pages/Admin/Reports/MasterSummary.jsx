@@ -9,7 +9,7 @@ const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
 );
 
-export default function MasterSummary({ filters, accounts, clientDues, vendorDues, clientAdvances, vendorAdvances, staffAdvances, projectExpensesTotal, projectValueTotal, projectDiscountTotal = 0, officeExpensesTotal, sampleExpensesTotal = 0, payrollTotal }) {
+export default function MasterSummary({ filters, accounts, clientDues, vendorDues, clientAdvances, vendorAdvances, staffAdvances, projectExpensesTotal, projectValueTotal, projectDiscountTotal = 0, officeExpensesTotal, sampleExpensesTotal = 0, payrollTotal, shopSummary = {} }) {
     const [startDate, setStartDate] = useState(filters?.start_date || '');
     const [endDate, setEndDate] = useState(filters?.end_date || '');
 
@@ -46,6 +46,12 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
         ...vendorAdvances.map(row => ['Vendor Advances Given', row.name, row.company_name || '', Number(row.balance || 0)]),
         ['Vendor Advances Given — TOTAL', '', '', totalVendorAdvances],
     ];
+
+    excelRows.push(
+        ['Shop Inventory (Current Stock)', 'Stock at average cost', '', Number(shopSummary.stock_value || 0)],
+        ['Shop Customer Due', 'Unpaid shop sales', '', Number(shopSummary.sales_due || 0)],
+        ['Shop Supplier Due', 'Unpaid shop purchases', '', Number(shopSummary.purchase_due || 0)],
+    );
 
     const exportMasterSummary = () => {
         const sections = [
@@ -288,6 +294,34 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                                 <div>
                                     <p className="text-[13px] font-bold text-gray-400 mb-1">Payroll (Salary)</p>
                                     <div className="text-[20px] font-black text-orange-400 tabular-nums"><Taka className="text-[14px]"/>{Number(payrollTotal).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div className="border-t border-gray-800 pt-4">
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Shop Sales</p>
+                                    <div className="text-[20px] font-black text-emerald-400 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.sales || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Shop Cost of Goods Sold</p>
+                                    <div className="text-[20px] font-black text-rose-400 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.cogs || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Shop Operating + Damage Costs</p>
+                                    <div className="text-[20px] font-black text-amber-400 tabular-nums"><Taka className="text-[14px]"/>{(Number(shopSummary.shop_expenses || 0)+Number(shopSummary.damage_loss || 0)).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Shop Net Profit / Loss</p>
+                                    <div className={`text-[20px] font-black tabular-nums ${Number(shopSummary.net_profit)>=0?'text-emerald-400':'text-rose-400'}`}><Taka className="text-[14px]"/>{Number(shopSummary.net_profit || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Current Shop Stock Value</p>
+                                    <div className="text-[20px] font-black text-indigo-300 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.stock_value || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Shop Customer Due</p>
+                                    <div className="text-[20px] font-black text-amber-300 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.sales_due || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Shop Supplier Due</p>
+                                    <div className="text-[20px] font-black text-rose-300 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.purchase_due || 0).toLocaleString('en-IN')}</div>
                                 </div>
                             </div>
                         </div>

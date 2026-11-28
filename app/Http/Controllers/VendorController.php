@@ -264,6 +264,12 @@ class VendorController extends Controller
             ->latest('date')
             ->latest('id')
             ->get();
+        $staffAdvanceLedgerIds = \App\Models\AdvanceSettlement::where('settleable_type', VendorLedger::class)
+            ->whereIn('settleable_id', $ledgers->pluck('id'))
+            ->pluck('settleable_id')->all();
+        $ledgers->each(function ($ledger) use ($staffAdvanceLedgerIds) {
+            $ledger->setAttribute('is_advance_entry', $ledger->transaction_id !== null || in_array($ledger->id, $staffAdvanceLedgerIds));
+        });
 
         // All project bills for vendor
         $bills = ProjectExpense::with(['project.client', 'category'])
@@ -540,7 +546,11 @@ class VendorController extends Controller
         ];
 
         if ($paymentSource === 'account') {
-            $rules['account_id'] = 'required|exists:accounts,id';
+            $rules['account_id'] = 'nullable|exists:accounts,id';
+            $rules['account_payments'] = 'nullable|array';
+            $rules['account_payments.*.account_id'] = 'nullable|exists:accounts,id';
+            $rules['account_payments.*.amount'] = 'nullable|numeric|min:0';
+            $rules['account_payments.*.bank_charge'] = 'nullable|numeric|min:0';
             $rules['bank_charge'] = 'nullable|numeric|decimal:0,2|min:0';
         } else {
             $rules['advance_user_id'] = 'required|exists:users,id';
@@ -555,37 +565,23 @@ class VendorController extends Controller
             $amount = round((float) $request->amount, 2);
 
             if ($paymentSource === 'account') {
-                $charge = round((float) ($request->bank_charge ?? 0), 2);
-                $debit = round($amount + $charge, 2);
-                $account = Account::whereKey($request->account_id)->lockForUpdate()->firstOrFail();
-
-                if ($account->current_balance < $debit) {
-                    throw new \Exception('Insufficient balance in selected account!');
-                }
-
-                $account->decrement('current_balance', $debit);
-
-                $transaction = Transaction::create([
-                    'account_id'           => $account->id,
-                    'type'                 => 'debit',
-                    'amount'               => $debit,
-                    'bank_charge'          => $charge,
-                    'transaction_date'     => $request->date,
-                    'description'          => "Advance given to vendor {$vendor->name}. " . $request->description,
-                    'transactionable_id'   => $vendor->id,
-                    'transactionable_type' => Vendor::class,
-                ]);
-
+                $allocations = app(\App\Services\AccountAllocationService::class)->fromRequest($request->all(), $amount, true);
+                $charge = array_sum(array_column($allocations, 'bank_charge'));
                 $vendor->increment('wallet_balance', $amount);
 
-                VendorLedger::create([
+                $ledger = VendorLedger::create([
                     'vendor_id'      => $vendor->id,
                     'date'           => $request->date,
-                    'transaction_id' => $transaction->id,
+                    'transaction_id' => null,
                     'type'           => 'credit',
                     'amount'         => $amount,
-                    'description'    => "Advance given from {$account->name}. " . $request->description
+                    'description'    => 'Advance given from multiple account(s). ' . $request->description
                 ]);
+                app(\App\Services\AccountAllocationService::class)->replace(
+                    $ledger, $allocations, 'debit', $request->date,
+                    "Advance given to vendor {$vendor->name}. " . $request->description
+                );
+                $ledger->update(['transaction_id' => Transaction::where('transactionable_type', $ledger->getMorphClass())->where('transactionable_id', $ledger->id)->orderBy('id')->value('id')]);
             } else {
                 // Paid from Staff Advance
                 $staff = User::whereKey($request->advance_user_id)->firstOrFail();
@@ -638,12 +634,14 @@ class VendorController extends Controller
 
             if ($lastLedger->transaction_id) {
                 $transaction = Transaction::whereKey($lastLedger->transaction_id)->lockForUpdate()->first();
-                if ($transaction) {
+                if ($transaction && $transaction->transactionable_type === $lastLedger->getMorphClass() && (int) $transaction->transactionable_id === (int) $lastLedger->id) {
+                    app(\App\Services\AccountAllocationService::class)->reverse($lastLedger, 'debit');
+                } elseif ($transaction) {
                     $account = Account::find($transaction->account_id);
                     if ($account) {
                         $account->increment('current_balance', $transaction->amount); // Restore money
                     }
-                    $transaction->delete(); // Permanently remove mistake
+                    $transaction->delete(); // Archive the reversed movement while excluding it from active ledgers
                 }
             } else {
                 // Refund employee advance settlement
@@ -651,13 +649,119 @@ class VendorController extends Controller
             }
 
             $vendor->decrement('wallet_balance', $lastLedger->amount); // Revert vendor wallet
-            $lastLedger->delete(); // Remove ledger log
+            $lastLedger->delete(); // Soft-delete the active ledger entry
 
             DB::commit();
             return redirect()->back()->with('success', 'The latest advance was completely reversed (Undo).');
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    public function updateAdvance(Request $request, Vendor $vendor, \App\Models\VendorLedger $ledger)
+    {
+        $validated = $request->validate([
+            'amount' => 'required|numeric|decimal:0,2|min:0.01',
+            'date' => 'required|date',
+            'description' => 'nullable|string|max:255',
+        ]);
+
+        try {
+            DB::transaction(function () use ($vendor, $ledger, $validated) {
+                $vendor = Vendor::whereKey($vendor->id)->lockForUpdate()->firstOrFail();
+                $ledger = \App\Models\VendorLedger::whereKey($ledger->id)->where('vendor_id', $vendor->id)->lockForUpdate()->firstOrFail();
+                if ($ledger->type !== 'credit') throw new \Exception('Only vendor advance entries can be edited here.');
+
+                $oldAmount = round((float) $ledger->amount, 2);
+                $newAmount = round((float) $validated['amount'], 2);
+                $difference = round($newAmount - $oldAmount, 2);
+                if ($difference < 0 && (float) $vendor->wallet_balance < abs($difference)) {
+                    throw new \Exception('Part of this advance has already been used. Reverse the related vendor payments first.');
+                }
+
+                if ($ledger->transaction_id) {
+                    $transaction = Transaction::whereKey($ledger->transaction_id)->lockForUpdate()->firstOrFail();
+                    if ($transaction->transactionable_type === $ledger->getMorphClass() && (int) $transaction->transactionable_id === (int) $ledger->id) {
+                        $allocations = app(\App\Services\AccountAllocationService::class)->rowsFor($ledger, 'debit');
+                        if (!$allocations) throw new \Exception('Account allocation history is missing; this entry cannot be edited safely.');
+                        $factor = $oldAmount > 0 ? $newAmount / $oldAmount : 1;
+                        $allocated = 0;
+                        foreach ($allocations as $index => &$allocation) {
+                            $allocation['amount'] = $index === array_key_last($allocations)
+                                ? round($newAmount - $allocated, 2)
+                                : round($allocation['amount'] * $factor, 2);
+                            $allocated += $allocation['amount'];
+                            $allocation['bank_charge'] = round(($allocation['bank_charge'] ?? 0) * $factor, 2);
+                        }
+                        unset($allocation);
+                        app(\App\Services\AccountAllocationService::class)->reverse($ledger, 'debit');
+                        app(\App\Services\AccountAllocationService::class)->replace($ledger, $allocations, 'debit', $validated['date'], 'Advance given to vendor ' . $vendor->name . '. ' . ($validated['description'] ?? ''));
+                        $ledger->transaction_id = Transaction::where('transactionable_type', $ledger->getMorphClass())->where('transactionable_id', $ledger->id)->orderBy('id')->value('id');
+                    } elseif ($transaction->transactionable_type !== Vendor::class || (int) $transaction->transactionable_id !== (int) $vendor->id) {
+                        throw new \Exception('This wallet entry is not a vendor advance and cannot be edited here.');
+                    } else {
+                        $account = Account::whereKey($transaction->account_id)->lockForUpdate()->firstOrFail();
+                        if ($difference > 0 && (float) $account->current_balance < $difference) throw new \Exception('Insufficient account balance for the increased advance.');
+                        if ($difference > 0) $account->decrement('current_balance', $difference);
+                        elseif ($difference < 0) $account->increment('current_balance', abs($difference));
+                        $transaction->amount = round((float) $transaction->amount + $difference, 2);
+                        $transaction->transaction_date = $validated['date'];
+                        $transaction->description = 'Advance given to vendor ' . $vendor->name . '. ' . ($validated['description'] ?? '');
+                        $transaction->save();
+                    }
+                } else {
+                    $settlement = \App\Models\AdvanceSettlement::where('settleable_type', $ledger->getMorphClass())->where('settleable_id', $ledger->id)->first();
+                    if (!$settlement) throw new \Exception('Staff advance settlement history is missing; this entry cannot be edited safely.');
+                    $staffId = Advance::whereKey($settlement->advance_id)->value('user_id');
+                    if (!$staffId) throw new \Exception('The staff member for this advance could not be found.');
+                    app(\App\Services\AdvanceSettlementService::class)->refund($ledger);
+                    app(\App\Services\AdvanceSettlementService::class)->consume($ledger, (int) $staffId, $newAmount);
+                }
+
+                if ($difference > 0) $vendor->increment('wallet_balance', $difference);
+                elseif ($difference < 0) $vendor->decrement('wallet_balance', abs($difference));
+                $ledger->update([
+                    'amount' => $newAmount,
+                    'date' => $validated['date'],
+                    'description' => $validated['description'] ?? null,
+                ]);
+            });
+            return back()->with('success', 'Vendor advance updated successfully.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    public function deleteAdvance(Vendor $vendor, \App\Models\VendorLedger $ledger)
+    {
+        try {
+            DB::transaction(function () use ($vendor, $ledger) {
+                $vendor = Vendor::whereKey($vendor->id)->lockForUpdate()->firstOrFail();
+                $ledger = \App\Models\VendorLedger::whereKey($ledger->id)->where('vendor_id', $vendor->id)->lockForUpdate()->firstOrFail();
+                if ($ledger->type !== 'credit') throw new \Exception('Only vendor advance entries can be deleted here.');
+                if ((float) $vendor->wallet_balance < (float) $ledger->amount) throw new \Exception('This advance has already been used. Reverse the related vendor payments first.');
+
+                if ($ledger->transaction_id) {
+                    $transaction = Transaction::whereKey($ledger->transaction_id)->lockForUpdate()->first();
+                    if (!$transaction) throw new \Exception('This wallet entry is not an editable vendor advance.');
+                    if ($transaction->transactionable_type === $ledger->getMorphClass() && (int) $transaction->transactionable_id === (int) $ledger->id) {
+                        app(\App\Services\AccountAllocationService::class)->reverse($ledger, 'debit');
+                    } else {
+                        if ($transaction->transactionable_type !== Vendor::class || (int) $transaction->transactionable_id !== (int) $vendor->id) throw new \Exception('This wallet entry is not an editable vendor advance.');
+                        Account::whereKey($transaction->account_id)->lockForUpdate()->firstOrFail()->increment('current_balance', $transaction->amount);
+                        $transaction->delete();
+                    }
+                } else {
+                    if (!\App\Models\AdvanceSettlement::where('settleable_type', $ledger->getMorphClass())->where('settleable_id', $ledger->id)->exists()) throw new \Exception('This wallet entry is not an editable staff advance.');
+                    app(\App\Services\AdvanceSettlementService::class)->refund($ledger);
+                }
+                $vendor->decrement('wallet_balance', $ledger->amount);
+                $ledger->delete();
+            });
+            return back()->with('success', 'Vendor advance deleted successfully.');
+        } catch (\Throwable $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
         }
     }
 

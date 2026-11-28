@@ -13,7 +13,10 @@ class UsefulLink extends Model
 
     protected $casts = [
         'is_pinned' => 'boolean',
+        'password' => 'encrypted',
     ];
+
+    protected $hidden = ['password'];
 
     public function creator()
     {

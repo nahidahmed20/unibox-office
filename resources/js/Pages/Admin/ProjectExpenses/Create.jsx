@@ -19,6 +19,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
         account_payments: [{ account_id: '', amount: '', bank_charge: '' }],
         return_account_id: '',
         advance_user_id: '',
+        staff_advance_amount: '',
         title: '',
         vendor_id: '',
         payee_name: '',
@@ -62,7 +63,8 @@ export default function Create({ projects = [], categories = [], accounts = [], 
     // Auto Deductions logic
     const walletLimit = data.vendor_advance_mode === 'manual' ? Number(data.vendor_advance_amount || 0) : vendorWallet;
     const walletDeduction = data.pay_type === 'wallet' ? Math.min(actualExpensePaid, walletLimit, vendorWallet) : 0;
-    const cashDeduction = data.pay_type === 'wallet' ? Math.max(actualExpensePaid - walletDeduction, 0) : paid;
+    const staffAdvancePaid = data.pay_type === 'account' ? Math.min(Number(data.staff_advance_amount || 0), actualExpensePaid) : 0;
+    const cashDeduction = data.pay_type === 'wallet' ? Math.max(actualExpensePaid - walletDeduction, 0) : (data.pay_type === 'account' ? Math.max(paid - staffAdvancePaid, 0) : paid);
     const accountChosen = (data.account_payments || []).some(row => row.account_id && Number(row.amount) > 0);
     const effectivePaid = data.pay_type === 'wallet' ? walletDeduction + (accountChosen ? cashDeduction : 0) : actualExpensePaid;
     const due = Math.max(bill - effectivePaid, 0);
@@ -198,6 +200,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
 
         if (bill <= 0) return Swal.fire("Required", "Enter a valid total bill amount.", "warning");
         if (data.pay_type === 'wallet' && walletDeduction > 0 && !data.vendor_id) return Swal.fire("Vendor Required", "Select a vendor to use its advance balance.", "warning");
+        if (staffAdvancePaid > 0 && !data.advance_user_id) return Swal.fire("User Required", "Select whose staff advance to use.", "warning");
         if (cashDeduction + Number(data.bank_charge || 0) > 0) {
             if (data.pay_type === 'account' && !data.account_payments?.length) return Swal.fire("Account Required", "Add account allocations for the cash payment.", "warning");
             if (data.pay_type === 'advance' && !data.advance_user_id) return Swal.fire("User Required", "Select whose advance balance this should be paid from.", "warning");
@@ -586,12 +589,13 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                             </label>
                                         </div>
 
-                                        {(data.pay_type === 'account' || (data.pay_type === 'wallet' && cashDeduction > 0)) && cashDeduction + Number(data.bank_charge || 0) > 0 && (
+                                        {(data.pay_type === 'account' || (data.pay_type === 'wallet' && cashDeduction > 0)) && (cashDeduction + Number(data.bank_charge || 0) > 0 || staffAdvancePaid > 0) && (
                                             <div className="pt-2">
                                                 <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-wider mb-2">
                                                     Select Bank or Cash Box <span className="text-rose-600">*</span>
                                                 </label>
-                                                <AccountAllocationFields accounts={accounts} rows={data.account_payments || []} total={cashDeduction} allowCharges onChange={rows => setData(prev => ({ ...prev, account_payments: rows, account_id: rows[0]?.account_id || '', bank_charge: rows.reduce((sum, row) => sum + (Number(row.bank_charge) || 0), 0) }))} />
+                                                {data.pay_type === 'account' && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"><div><label className="block text-xs font-bold text-slate-700 mb-1">Staff member advance</label><Select options={advanceOptions} value={advanceOptions.find(o => Number(o.value) === Number(data.advance_user_id)) || null} onChange={opt => setData('advance_user_id', opt ? opt.value : '')} placeholder="Select staff (optional)" isClearable styles={selectStyles} menuPortalTarget={selectMenuPortalTarget} menuPosition="fixed" /></div><div><label className="block text-xs font-bold text-slate-700 mb-1">Amount from staff advance</label><input type="number" min="0" max={actualExpensePaid} step="0.01" value={data.staff_advance_amount} onChange={e => setData('staff_advance_amount', e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="0.00" /></div></div>}
+                                                {cashDeduction > 0 && <AccountAllocationFields accounts={accounts} rows={data.account_payments || []} total={cashDeduction} allowCharges onChange={rows => setData(prev => ({ ...prev, account_payments: rows, account_id: rows[0]?.account_id || '', bank_charge: rows.reduce((sum, row) => sum + (Number(row.bank_charge) || 0), 0) }))} />}
                                                 {errors.account_id && <p className="text-rose-600 text-xs mt-1.5 font-bold">{errors.account_id}</p>}
                                                 {errors.account_payments && <p className="text-rose-600 text-xs mt-1.5 font-bold">{errors.account_payments}</p>}
                                             </div>

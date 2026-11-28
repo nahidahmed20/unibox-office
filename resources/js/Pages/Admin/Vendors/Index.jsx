@@ -60,7 +60,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
     });
 
     const walletForm = useForm({
-        payment_source: 'account', account_id: '', advance_user_id: '', amount: '', profit_amount: '', description: '', bank_charge: '', date: new Date().toISOString().slice(0, 10)
+        payment_source: 'account', account_id: '', account_payments: [{ account_id: '', amount: '', bank_charge: '' }], advance_user_id: '', amount: '', profit_amount: '', description: '', bank_charge: '', date: new Date().toISOString().slice(0, 10)
     });
 
     useEffect(() => {
@@ -120,7 +120,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
         const today = new Date();
         const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
         setSelectedVendor(vendor); setWalletAction(action);
-        walletForm.setData({ payment_source: 'account', account_id: '', advance_user_id: '', amount: '', profit_amount: '', description: '', bank_charge: '', date: localDate });
+        walletForm.setData({ payment_source: 'account', account_id: '', account_payments: [{ account_id: accounts[0]?.id || '', amount: '', bank_charge: '' }], advance_user_id: '', amount: '', profit_amount: '', description: '', bank_charge: '', date: localDate });
         walletForm.clearErrors(); setShowWalletModal(true);
     };
 
@@ -867,7 +867,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
             {/* --- 💎 EXECUTIVE VENDOR WALLET MODAL (Deposit Advance & Receive Refund) --- */}
             {showWalletModal && selectedVendor && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#070b14]/75 backdrop-blur-md p-3 sm:p-6 overflow-y-auto">
-                    <div className="w-full max-w-3xl lg:max-w-4xl bg-slate-50 rounded-3xl shadow-2xl flex flex-col my-auto max-h-[96vh] sm:max-h-[92vh] overflow-hidden border border-slate-700/40 animate-[fadeIn_0.2s_ease-out]">
+                    <div className="w-full max-w-3xl lg:max-w-5xl 2xl:max-w-6xl bg-slate-50 rounded-3xl shadow-2xl flex flex-col my-auto max-h-[96vh] sm:max-h-[92vh] overflow-hidden border border-slate-700/40 animate-[fadeIn_0.2s_ease-out]">
 
                         {/* EXECUTIVE HEADER */}
                         <div className="relative overflow-hidden bg-slate-900 px-6 py-5 sm:px-8 sm:py-6 text-white border-b border-slate-800 shrink-0">
@@ -999,7 +999,19 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                                 <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-widest mb-2">
                                                     {walletAction === 'deposit' ? 'Pay From Account' : 'Receive Into Account'} <span className="text-red-600">*</span>
                                                 </label>
-                                                <SearchableSelect
+                                                {walletAction === 'deposit' ? <AccountAllocationFields
+                                                    accounts={accounts}
+                                                    rows={walletForm.data.account_payments || []}
+                                                    total={walletForm.data.amount}
+                                                    allowCharges
+                                                    onChange={(rows) => walletForm.setData(prev => ({
+                                                        ...prev,
+                                                        account_payments: rows,
+                                                        account_id: rows[0]?.account_id || '',
+                                                        amount: rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0).toFixed(2),
+                                                        bank_charge: rows.reduce((sum, row) => sum + (Number(row.bank_charge) || 0), 0).toFixed(2),
+                                                    }))}
+                                                /> : <SearchableSelect
                                                     options={accounts}
                                                     value={walletForm.data.account_id}
                                                     onChange={(val) => walletForm.setData("account_id", val)}
@@ -1007,8 +1019,9 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                                     getValue={(acc) => acc.id}
                                                     getLabel={(acc) => `${acc.name} (৳ ${Number(acc.current_balance).toLocaleString('en-IN')})`}
                                                     error={walletForm.errors.account_id}
-                                                />
+                                                />}
                                                 {walletForm.errors.account_id && <span className="mt-1 block text-[11px] font-bold text-red-600">{walletForm.errors.account_id}</span>}
+                                                {walletForm.errors.account_payments && <span className="mt-1 block text-[11px] font-bold text-red-600">{walletForm.errors.account_payments}</span>}
                                             </div>
                                         ) : (
                                             <div>
@@ -1042,6 +1055,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                                     min="1"
                                                     value={walletForm.data.amount}
                                                     onChange={e => walletForm.setData("amount", e.target.value)}
+                                                    readOnly={walletAction === 'deposit' && walletForm.data.payment_source === 'account'}
                                                     placeholder="0.00"
                                                     className={`w-full rounded-xl border pl-10 pr-4 py-3.5 text-[17px] font-black outline-none transition-all shadow-xs ${walletAction === 'deposit' ? 'border-indigo-300 bg-indigo-50/40 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 text-indigo-950' : 'border-emerald-300 bg-emerald-50/40 focus:bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 text-emerald-950'}`}
                                                     required
@@ -1062,7 +1076,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                                             min="0"
                                                             step="0.01"
                                                             value={walletForm.data.bank_charge}
-                                                            onChange={e => walletForm.setData('bank_charge', e.target.value)}
+                                                            readOnly
                                                             placeholder="0.00"
                                                             className="w-full rounded-xl border border-rose-200 bg-rose-50/30 focus:bg-white pl-10 pr-4 py-3.5 text-[15px] font-black text-rose-800 outline-none transition-all focus:border-rose-600 focus:ring-4 focus:ring-rose-600/10 shadow-xs"
                                                         />
