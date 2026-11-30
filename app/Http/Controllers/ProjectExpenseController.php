@@ -440,7 +440,7 @@ class ProjectExpenseController extends Controller
     {
         $validated = $request->validate([
             'project_id'          => 'required|exists:projects,id',
-            'expense_category_id' => 'required|exists:expense_categories,id',
+            'expense_category_id' => 'nullable|exists:expense_categories,id',
             'account_id'          => 'nullable|exists:accounts,id',
             'advance_user_id'     => 'nullable|exists:users,id',
             'title'               => 'required|string|max:255',

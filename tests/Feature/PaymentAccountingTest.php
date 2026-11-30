@@ -483,6 +483,7 @@ class PaymentAccountingTest extends TestCase
         $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
 
         $this->post(route('admin.project-expenses.store'), $this->expenseData([
+            'expense_category_id' => null,
             'total_bill' => 1000,
             'paid_amount' => 0,
             'bank_charge' => 0,
@@ -494,9 +495,29 @@ class PaymentAccountingTest extends TestCase
         $this->assertEquals(1000, $expense->total_bill);
         $this->assertEquals(0, $expense->paid_amount);
         $this->assertEquals(1000, $expense->due_amount);
+        $this->assertNull($expense->expense_category_id);
         $this->assertSame('due', $expense->payment_status);
         $this->assertDatabaseCount('transactions', 0);
         $this->assertEquals(10000, $this->account->fresh()->current_balance);
+    }
+
+    public function test_office_expense_can_be_saved_without_a_category(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+
+        $this->post(route('admin.expenses.store'), [
+            'title' => 'Uncategorised stationery',
+            'expense_category_id' => null,
+            'amount' => 100,
+            'date' => '2026-09-01',
+            'pay_type' => 'account',
+            'account_payments' => [['account_id' => $this->account->id, 'amount' => 100]],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('expenses', [
+            'title' => 'Uncategorised stationery',
+            'expense_category_id' => null,
+        ]);
     }
 
     public function test_project_expense_with_due_requires_a_vendor(): void

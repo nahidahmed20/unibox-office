@@ -6,6 +6,9 @@ export default function AccountAllocationFields({ accounts = [], rows = [], onCh
     const addRow = () => onChange([...rows, { account_id: "", amount: "", bank_charge: "" }]);
     const removeRow = (index) => onChange(rows.filter((_, i) => i !== index));
     const allocated = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+    const expected = Number(total) || 0;
+    const hasUnassignedAmount = rows.some(row => Number(row.amount) > 0 && !row.account_id);
+    const matches = expected > 0 && !hasUnassignedAmount && rows.some(row => row.account_id && Number(row.amount) > 0) && Math.abs(allocated - expected) < 0.005;
     const accountOptions = accounts.map(account => ({
         value: account.id,
         label: `${account.name} (Balance: ${Number(account.current_balance || 0).toLocaleString()})`,
@@ -35,8 +38,8 @@ export default function AccountAllocationFields({ accounts = [], rows = [], onCh
                     </div>
                 </div>
             ))}
-            <p className={`text-xs font-semibold ${Math.abs(allocated - (Number(total) || 0)) < 0.005 ? "text-emerald-700" : "text-amber-700"}`}>
-                Allocated {allocated.toFixed(2)} / {Number(total || 0).toFixed(2)}
+            <p className={`text-xs font-semibold ${matches ? "text-emerald-700" : "text-amber-700"}`}>
+                {expected <= 0 ? 'No account payment to allocate.' : hasUnassignedAmount ? 'Select an account for every payment amount.' : matches ? 'Payment fully allocated across accounts.' : `Allocated ${allocated.toFixed(2)} of ${expected.toFixed(2)} paid.`}
             </p>
         </div>
     );

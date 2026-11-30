@@ -20,6 +20,11 @@ class ShopAccountingSummary
         $cogs = (float) (clone $sales)->sum('cost_total');
         $shopExpenses = (float) (clone $expenses)->sum('amount');
         $damage = (float) (clone $losses)->selectRaw('COALESCE(SUM(ABS(quantity_change) * unit_cost),0) total')->value('total');
+        $stockByType = DB::table('shop_products')
+            ->select('product_type')
+            ->selectRaw('COALESCE(SUM(stock_quantity * cost_price),0) value')
+            ->groupBy('product_type')
+            ->pluck('value', 'product_type');
 
         return [
             'sales' => $saleTotal,
@@ -32,6 +37,9 @@ class ShopAccountingSummary
             'shop_expenses' => $shopExpenses,
             'damage_loss' => $damage,
             'stock_value' => (float) DB::table('shop_products')->selectRaw('COALESCE(SUM(stock_quantity * cost_price),0) value')->value('value'),
+            'raw_material_stock_value' => (float) ($stockByType['raw_material'] ?? 0),
+            'manufactured_stock_value' => (float) ($stockByType['manufactured'] ?? 0),
+            'resale_stock_value' => (float) ($stockByType['resale'] ?? 0),
             'net_profit' => $saleTotal - $cogs - $shopExpenses - $damage,
         ];
     }

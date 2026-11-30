@@ -149,8 +149,10 @@ class ChallanController extends Controller
         return inertia('Admin/Challans/Print', [
             'challan' => $challan,
             'dbSettings' => $settings,
-            'logoUrl' => $settings?->logo ? route('admin.challan-settings.media', 'logo') : '/images/logo.png',
-            'signatureUrl' => $settings?->authorized_signature ? route('admin.challan-settings.media', 'signature') : null,
+            // Relative URLs keep uploaded assets same-origin when production is behind
+            // an HTTPS proxy and APP_URL or forwarded-proto headers are misconfigured.
+            'logoUrl' => $settings?->logo ? route('admin.challan-settings.media', 'logo', false) : '/images/logo.png',
+            'signatureUrl' => $settings?->authorized_signature ? route('admin.challan-settings.media', 'signature', false) : null,
         ]);
     }
 }

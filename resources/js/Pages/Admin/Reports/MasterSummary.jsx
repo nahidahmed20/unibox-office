@@ -49,6 +49,9 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
 
     excelRows.push(
         ['Shop Inventory (Current Stock)', 'Stock at average cost', '', Number(shopSummary.stock_value || 0)],
+        ['Shop Raw Materials', 'Raw material inventory at average cost', '', Number(shopSummary.raw_material_stock_value || 0)],
+        ['Shop Made Products', 'Manufactured inventory at average cost', '', Number(shopSummary.manufactured_stock_value || 0)],
+        ['Shop Bought for Resale', 'Resale inventory at average cost', '', Number(shopSummary.resale_stock_value || 0)],
         ['Shop Customer Due', 'Unpaid shop sales', '', Number(shopSummary.sales_due || 0)],
         ['Shop Supplier Due', 'Unpaid shop purchases', '', Number(shopSummary.purchase_due || 0)],
     );
@@ -314,6 +317,18 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                                 <div>
                                     <p className="text-[13px] font-bold text-gray-400 mb-1">Current Shop Stock Value</p>
                                     <div className="text-[20px] font-black text-indigo-300 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.stock_value || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Raw Material Stock</p>
+                                    <div className="text-[20px] font-black text-amber-300 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.raw_material_stock_value || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Made Product Stock</p>
+                                    <div className="text-[20px] font-black text-emerald-300 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.manufactured_stock_value || 0).toLocaleString('en-IN')}</div>
+                                </div>
+                                <div>
+                                    <p className="text-[13px] font-bold text-gray-400 mb-1">Bought for Resale Stock</p>
+                                    <div className="text-[20px] font-black text-sky-300 tabular-nums"><Taka className="text-[14px]"/>{Number(shopSummary.resale_stock_value || 0).toLocaleString('en-IN')}</div>
                                 </div>
                                 <div>
                                     <p className="text-[13px] font-bold text-gray-400 mb-1">Shop Customer Due</p>

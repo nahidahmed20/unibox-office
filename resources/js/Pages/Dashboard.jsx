@@ -691,13 +691,16 @@ export default function Dashboard({
                     />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 sm:grid-cols-2 xl:grid-cols-5">
+                <div className="grid grid-cols-1 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Sales · This Month</p><p className="mt-1 text-xl font-black text-indigo-900">{money(stats.shopSales)}</p></div>
                     <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Profit · This Month</p><p className={`mt-1 text-xl font-black ${Number(stats.shopProfit)>=0?'text-emerald-700':'text-rose-700'}`}>{money(stats.shopProfit)}</p></div>
                     <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Stock Value</p><p className="mt-1 text-xl font-black text-indigo-900">{money(stats.shopStockValue)}</p></div>
+                    <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Raw Material Stock</p><p className="mt-1 text-xl font-black text-amber-700">{money(stats.shopRawMaterialStockValue)}</p></div>
+                    <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Made Product Stock</p><p className="mt-1 text-xl font-black text-emerald-700">{money(stats.shopManufacturedStockValue)}</p></div>
+                    <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Bought for Resale</p><p className="mt-1 text-xl font-black text-sky-700">{money(stats.shopResaleStockValue)}</p></div>
                     <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Customer Due</p><p className="mt-1 text-xl font-black text-amber-700">{money(stats.shopReceivable)}</p></div>
                     <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Supplier Due</p><p className="mt-1 text-xl font-black text-rose-700">{money(stats.shopPayable)}</p></div>
-                    <Link href={route('admin.shop.index')} className="text-xs font-extrabold text-indigo-700 hover:underline sm:col-span-2 xl:col-span-5">Open Shop & Inventory →</Link>
+                    <Link href={route('admin.shop.index')} className="text-xs font-extrabold text-indigo-700 hover:underline sm:col-span-2 xl:col-span-4">Open Shop & Inventory →</Link>
                 </div>
 
                 {/* --- Row 3: Operational Stats --- */}

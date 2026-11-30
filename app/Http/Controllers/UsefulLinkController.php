@@ -95,13 +95,14 @@ class UsefulLinkController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'url' => 'nullable|string|max:2000',
-            'category' => 'required|string|max:100',
+            'category' => 'nullable|string|max:100',
             'username_or_email' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:3000',
             'is_pinned' => 'nullable|boolean',
             'password' => 'nullable|string|max:4096',
         ]);
 
+        $validated['category'] = filled($validated['category'] ?? null) ? $validated['category'] : 'General';
         $validated['url'] = filled($validated['url'] ?? null) ? $this->normalizeUrl($validated['url']) : '';
         $validated['created_by'] = auth()->id();
         $validated['is_pinned'] = (bool)($request->input('is_pinned', false));
@@ -120,7 +121,7 @@ class UsefulLinkController extends Controller
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'url' => 'nullable|string|max:2000',
-            'category' => 'required|string|max:100',
+            'category' => 'nullable|string|max:100',
             'username_or_email' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:3000',
             'is_pinned' => 'nullable|boolean',
@@ -128,6 +129,7 @@ class UsefulLinkController extends Controller
             'remove_password' => 'nullable|boolean',
         ]);
 
+        $validated['category'] = filled($validated['category'] ?? null) ? $validated['category'] : 'General';
         $validated['url'] = filled($validated['url'] ?? null) ? $this->normalizeUrl($validated['url']) : '';
         $validated['is_pinned'] = (bool)($request->input('is_pinned', false));
         if (!empty($validated['remove_password'])) $validated['password'] = null;

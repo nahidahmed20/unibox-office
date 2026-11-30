@@ -96,9 +96,13 @@ Route::middleware('auth')->group(function () {
     Route::resource('expense-categories', ExpenseCategoryController::class)->names('admin.expense-categories');
 
     Route::get('shop', [ShopController::class, 'index'])->name('admin.shop.index');
+    Route::get('shop/products/{product}', [ShopController::class, 'showProduct'])->name('admin.shop.products.show');
     Route::post('shop/products', [ShopController::class, 'storeProduct'])->name('admin.shop.products.store');
     Route::patch('shop/products/{product}', [ShopController::class, 'updateProduct'])->name('admin.shop.products.update');
+    Route::delete('shop/products/{product}', [ShopController::class, 'destroyProduct'])->name('admin.shop.products.destroy');
     Route::post('shop/purchases', [ShopController::class, 'purchase'])->name('admin.shop.purchases.store');
+    Route::put('shop/purchases/{document}', [ShopController::class, 'updatePurchase'])->name('admin.shop.purchases.update');
+    Route::delete('shop/purchases/{document}', [ShopController::class, 'destroyPurchase'])->name('admin.shop.purchases.destroy');
     Route::post('shop/sales', [ShopController::class, 'sale'])->name('admin.shop.sales.store');
     Route::post('shop/productions', [ShopController::class, 'produce'])->name('admin.shop.productions.store');
     Route::post('shop/stock-adjustments', [ShopController::class, 'adjustStock'])->name('admin.shop.adjustments.store');

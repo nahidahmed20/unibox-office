@@ -225,7 +225,7 @@ export default function FinancialPosition({ summary = {}, accounts = [], clientA
                     
                     {/* 🟢 NEW: Assets Breakdown */}
                     <Breakdown title="Company Assets" icon="fa-boxes-stacked" rows={assetsList} columns={[{ key: 'name', label: 'Asset Name' }, { key: 'value', label: 'Purchase Value', number: true, highlight: 'text-violet-700' }]} empty="No assets recorded." />
-                    <Breakdown title="Shop inventory at average cost" icon="fa-shop" rows={shopProducts.filter(row => row.quantity > 0)} columns={[{ key: 'name', label: 'Product' }, { key: 'stock', label: 'On hand' }, { key: 'unit_cost', label: 'Avg cost', number: true }, { key: 'value', label: 'Stock value', number: true, highlight: 'text-indigo-700' }]} empty="No shop stock recorded." />
+                    <Breakdown title="Shop inventory at average cost" icon="fa-shop" rows={shopProducts.filter(row => row.quantity > 0)} columns={[{ key: 'name', label: 'Product' }, { key: 'product_type', label: 'Inventory type' }, { key: 'stock', label: 'On hand' }, { key: 'unit_cost', label: 'Avg cost', number: true }, { key: 'value', label: 'Stock value', number: true, highlight: 'text-indigo-700' }]} empty="No shop stock recorded." />
                 </div>
             </section>
         </div>

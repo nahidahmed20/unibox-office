@@ -724,7 +724,7 @@ export default function Index({
                                             </div>
 
                                             <div className="relative z-[60]">
-                                                <label className="block text-[11.5px] sm:text-[12.5px] font-black text-slate-800 uppercase tracking-widest mb-2 sm:mb-2.5">Expense Category <span className="text-red-600">*</span></label>
+                                                <label className="block text-[11.5px] sm:text-[12.5px] font-black text-slate-800 uppercase tracking-widest mb-2 sm:mb-2.5">Expense Category <span className="text-slate-400 font-bold normal-case tracking-normal">(Optional)</span></label>
                                                 <Select
                                                     menuPortalTarget={document.body}
                                                     menuPosition="fixed"

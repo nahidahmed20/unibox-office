@@ -79,7 +79,9 @@ class AccountAllocationService
 
             if ($type === 'debit') {
                 if ((float) $account->current_balance < $movement) {
-                    throw ValidationException::withMessages(['account_payments' => "Insufficient balance in {$account->name}."]);
+                    throw ValidationException::withMessages([
+                        'account_payments' => "Insufficient balance in {$account->name}. Available: ৳" . number_format((float) $account->current_balance, 2) . "; required: ৳" . number_format($movement, 2) . ($charge > 0 ? " (including ৳" . number_format($charge, 2) . " bank charge)" : '') . '.',
+                    ]);
                 }
                 $account->decrement('current_balance', $movement);
             } else {

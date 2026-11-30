@@ -133,9 +133,13 @@ class EnsureAdminPermission
 
     private const SPECIAL_PERMISSIONS = [
         'admin.shop.index' => ['view_finance'],
+        'admin.shop.products.show' => ['view_finance'],
         'admin.shop.products.store' => ['view_finance'],
         'admin.shop.products.update' => ['view_finance'],
+        'admin.shop.products.destroy' => ['view_finance'],
         'admin.shop.purchases.store' => ['view_finance'],
+        'admin.shop.purchases.update' => ['view_finance'],
+        'admin.shop.purchases.destroy' => ['view_finance'],
         'admin.shop.sales.store' => ['view_finance'],
         'admin.shop.productions.store' => ['view_finance'],
         'admin.shop.adjustments.store' => ['view_finance'],

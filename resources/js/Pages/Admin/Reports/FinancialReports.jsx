@@ -304,6 +304,9 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
             ['Shop damage / stock loss', Number(summary.shop_damage_loss || 0)],
             ['Shop net profit / (loss)', Number(summary.shop_net_profit || 0)],
             ['Current shop stock value', Number(summary.shop_stock_value || 0)],
+            ['Raw material stock value', Number(summary.shop_raw_material_stock_value || 0)],
+            ['Made product stock value', Number(summary.shop_manufactured_stock_value || 0)],
+            ['Bought-for-resale stock value', Number(summary.shop_resale_stock_value || 0)],
             ['Bank charges', Number(summary.total_bank_charges || 0)],
             ['Net profit / (loss)', Number(summary.net_actual_profit || 0)], [],
             ['Cash flow and current position', 'Amount (BDT)'],
@@ -450,6 +453,9 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                         ['Shop Expenses + Damage', Number(summary.shop_expenses||0)+Number(summary.shop_damage_loss||0), 'text-amber-700'],
                         ['Shop Profit / Loss', summary.shop_net_profit, Number(summary.shop_net_profit)>=0?'text-emerald-700':'text-rose-700'],
                         ['Current Stock Value', summary.shop_stock_value, 'text-indigo-700'],
+                        ['Raw Material Stock', summary.shop_raw_material_stock_value, 'text-amber-700'],
+                        ['Made Product Stock', summary.shop_manufactured_stock_value, 'text-emerald-700'],
+                        ['Bought for Resale', summary.shop_resale_stock_value, 'text-sky-700'],
                     ].map(([title,value,color])=><div key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title}</p><p className={`mt-2 text-2xl font-black ${color}`}>৳{fmt(value)}</p></div>)}
                 </section>
 

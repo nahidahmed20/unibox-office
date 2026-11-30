@@ -11,6 +11,11 @@ const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-90 ${className}`}>৳</span>
 );
 
+const errorText = (errors, fallback) => {
+    const messages = Object.values(errors || {}).flat(Infinity).filter(value => typeof value === 'string' && value.trim());
+    return [...new Set(messages)].join('\n') || fallback;
+};
+
 export default function Create({ projects = [], categories = [], accounts = [], vendors = [], advances = [] }) {
     const { data, setData, post, processing, errors } = useForm({
         project_id: '',
@@ -224,14 +229,15 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                 });
             },
             onError: (err) => {
-                const errorMessage = err.error || Object.values(err)[0] || "Something went wrong! Please check the form.";
                 Swal.fire({
                     icon: "error",
                     title: "Submission Failed",
-                    text: errorMessage,
+                    text: errorText(err, "Something went wrong! Please check the form."),
                     confirmButtonColor: "#ef4444"
                 });
-            }
+            },
+            onHttpException: (response) => Swal.fire({ icon: "error", title: "Request Failed", text: `Server returned an error (${response.status}). Please try again.`, confirmButtonColor: "#ef4444" }),
+            onNetworkError: () => Swal.fire({ icon: "error", title: "Connection Failed", text: "Could not connect to the server. Check your internet connection and try again.", confirmButtonColor: "#ef4444" }),
         });
     };
 
@@ -336,7 +342,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
 
                                     <div>
                                         <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-wider mb-2">
-                                            Expense Category <span className="text-rose-600">*</span>
+                                            Expense Category <span className="font-semibold normal-case text-slate-400">(Optional)</span>
                                         </label>
                                         <Select
                                             options={categoryOptions}
@@ -577,7 +583,22 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                                     name="pay_type"
                                                     className="sr-only"
                                                     checked={data.pay_type === 'wallet'}
-                                                    onChange={() => { setData(prev => ({ ...prev, pay_type: 'wallet', vendor_advance_mode: 'automatic', vendor_advance_amount: Math.min(bill, vendorWallet), bank_charge: 0, account_id: '', advance_user_id: '' })); }}
+                                                    onChange={() => {
+                                                        const walletAmount = Math.min(actualExpensePaid, vendorWallet);
+                                                        const accountAmount = Math.max(actualExpensePaid - walletAmount, 0);
+                                                        setData(prev => ({
+                                                            ...prev,
+                                                            pay_type: 'wallet',
+                                                            vendor_advance_mode: 'automatic',
+                                                            vendor_advance_amount: walletAmount,
+                                                            bank_charge: 0,
+                                                            account_id: '',
+                                                            account_payments: prev.account_payments?.length === 1
+                                                                ? [{ ...prev.account_payments[0], amount: accountAmount }]
+                                                                : prev.account_payments,
+                                                            advance_user_id: '',
+                                                        }));
+                                                    }}
                                                 />
                                                 <div className={`h-11 w-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${data.pay_type === 'wallet' ? 'bg-purple-600 text-white shadow-sm' : 'bg-slate-100 text-slate-400 border border-slate-200'}`}>
                                                     <i className="fa-solid fa-piggy-bank text-[16px]"></i>

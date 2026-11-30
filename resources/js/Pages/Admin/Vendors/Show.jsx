@@ -78,7 +78,7 @@ const COMPANY = {
     address: '278/3/A, Sardar Villa, 5th Floor, Kataban Dhal, Kataban, Dhaka-1205',
 };
 
-export default function Show({ vendor, payments = [], ledgers = [], bills = [], statement = [], directPayments = [], dateWisePayments = [], stats = {}, accounts = [] }) {
+export default function Show({ vendor, payments = [], ledgers = [], bills = [], shopBills = [], statement = [], directPayments = [], dateWisePayments = [], stats = {}, accounts = [] }) {
     const { auth } = usePage().props;
     const isSuperAdmin = auth?.roles?.includes('Super Admin') || auth?.roles?.includes('super-admin');
 
@@ -352,6 +352,9 @@ export default function Show({ vendor, payments = [], ledgers = [], bills = [], 
                         </button>
                         <button onClick={() => setActiveTab('bills')} className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-bold rounded-xl transition-all whitespace-nowrap ${activeTab === 'bills' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-600 hover:bg-gray-200 border border-transparent'}`}>
                             <i className="fa-solid fa-list-check"></i> Project Bills ({bills.length})
+                        </button>
+                        <button onClick={() => setActiveTab('shop_bills')} className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-bold rounded-xl transition-all whitespace-nowrap ${activeTab === 'shop_bills' ? 'bg-emerald-600 text-white shadow-md' : 'text-gray-600 hover:bg-gray-200 border border-transparent'}`}>
+                            <i className="fa-solid fa-boxes-stacked"></i> Shop Purchases ({shopBills.length})
                         </button>
                         <button onClick={() => setActiveTab('ledger')} className={`flex items-center gap-2 px-5 py-2.5 text-[13px] font-bold rounded-xl transition-all whitespace-nowrap ${activeTab === 'ledger' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-600 hover:bg-gray-200 border border-transparent'}`}>
                             <i className="fa-solid fa-wallet"></i> Wallet Ledger ({ledgers.length})
@@ -665,6 +668,13 @@ export default function Show({ vendor, payments = [], ledgers = [], bills = [], 
                         )}
 
                         {/* 🟢 WALLET LEDGER TAB */}
+                        {activeTab === 'shop_bills' && (
+                            <table className="w-full min-w-[760px] text-left whitespace-nowrap">
+                                <thead className="bg-white border-b border-gray-200 text-[11.5px] font-extrabold uppercase text-gray-400 tracking-wider"><tr><th className="px-6 py-4">Date / reference</th><th className="px-6 py-4">Products received</th><th className="px-6 py-4 text-right">Bill total</th><th className="px-6 py-4 text-right">Paid</th><th className="px-6 py-4 text-right">Due</th></tr></thead>
+                                <tbody className="text-[13.5px] text-gray-800 divide-y divide-gray-100">{shopBills.length ? shopBills.map(bill=><tr key={bill.id} className="hover:bg-gray-50/80"><td className="px-6 py-4 font-bold text-gray-600">{bill.document_date}<span className="block text-xs text-gray-400">{bill.reference||'SHOP-'+bill.id}</span></td><td className="px-6 py-4 whitespace-normal">{bill.items?.map(item=>(item.product?.name||'Product')+' ? '+item.quantity+' '+(item.product?.unit||'')).join(', ')||'?'}</td><td className="px-6 py-4 text-right font-black"><Taka/>{Number(bill.total).toLocaleString('en-IN')}</td><td className="px-6 py-4 text-right font-black text-emerald-600"><Taka/>{Number(bill.paid_amount).toLocaleString('en-IN')}</td><td className="px-6 py-4 text-right font-black text-rose-600"><Taka/>{Number(bill.due_amount).toLocaleString('en-IN')}</td></tr>) : <tr><td colSpan="5" className="px-6 py-16 text-center text-gray-400 font-bold">No Shop purchases linked to this vendor.</td></tr>}</tbody>
+                            </table>
+                        )}
+
                         {activeTab === 'ledger' && (
                             <table className="w-full text-left whitespace-nowrap">
                                 <thead className="bg-white border-b border-gray-200 text-[11.5px] font-extrabold uppercase text-gray-400 tracking-wider">

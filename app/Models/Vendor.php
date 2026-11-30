@@ -27,8 +27,11 @@ class Vendor extends Model
         } else {
             $dueFromProjects = (float) $this->projectExpenses()->sum('due_amount');
         }
+        $shopDue = array_key_exists('shop_purchase_due', $this->attributes)
+            ? (float) $this->attributes['shop_purchase_due']
+            : (float) $this->shopDocuments()->where('type', 'purchase')->sum('due_amount');
 
-        return (float) $this->opening_balance + $dueFromProjects;
+        return (float) $this->opening_balance + $dueFromProjects + $shopDue;
     }
 
     public function getNetDueAttribute()
@@ -44,5 +47,10 @@ class Vendor extends Model
     public function payments()
     {
         return $this->hasMany(VendorPayment::class)->latest('date')->latest('id');
+    }
+
+    public function shopDocuments()
+    {
+        return $this->hasMany(ShopDocument::class);
     }
 }

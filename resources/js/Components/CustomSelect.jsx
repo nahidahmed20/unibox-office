@@ -175,7 +175,7 @@ export default function CustomSelect({
     }, [className]);
 
     return (
-        <div ref={wrapperRef} className={`relative ${containerClasses} z-[60]`}>
+        <div ref={wrapperRef} className={`relative ${containerClasses} ${open ? 'z-[60]' : 'z-auto'}`}>
             {/* Control Trigger */}
             <div
                 role="combobox"
@@ -192,7 +192,7 @@ export default function CustomSelect({
                     }
                 }}
                 onClick={() => {
-                    if (!isActuallyDisabled) setOpen(prev => !prev);
+                    if (!isActuallyDisabled) setOpen(true);
                 }}
                 className={`flex w-full cursor-pointer items-center justify-between rounded-xl min-h-[42px] border px-3.5 py-2 outline-none transition-all duration-200 select-none ${
                     isActuallyDisabled

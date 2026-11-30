@@ -11,6 +11,7 @@ use App\Models\Vendor;
 use App\Models\VendorLedger;
 use App\Models\VendorPayment;
 use App\Models\Transaction;
+use App\Models\ShopDocument;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,8 @@ class VendorController extends Controller
             },
         ])->withSum(['projectExpenses as total_due' => function($q) {
             $q->where('due_amount', '>', 0);
+        }], 'due_amount')->withSum(['shopDocuments as shop_purchase_due' => function($q) {
+            $q->where('type', 'purchase')->where('due_amount', '>', 0);
         }], 'due_amount');
 
         if ($paymentExpense) {
@@ -277,6 +280,9 @@ class VendorController extends Controller
             ->latest('date')
             ->latest('id')
             ->get();
+        $shopBills = ShopDocument::with(['items.product:id,name,unit', 'transactions.account:id,name'])
+            ->where('vendor_id', $vendor->id)->where('type', 'purchase')
+            ->latest('document_date')->latest('id')->get();
 
         // Chronological Statement & Date-wise Payment Summary
         $events = [];
@@ -391,6 +397,23 @@ class VendorController extends Controller
             }
         }
 
+        foreach ($shopBills as $bill) {
+            $title = 'Shop purchase'.($bill->reference ? ' · '.$bill->reference : ' #'.$bill->id);
+            $events[] = [
+                'date'=>$bill->document_date,'sort_time'=>$bill->created_at?->toDateTimeString() ?? ($bill->document_date.' 00:00:00'),
+                'type'=>'bill','ref'=>'SHOP-'.$bill->id,'title'=>$title,'project'=>'Shop & Inventory','client'=>null,
+                'category'=>'Inventory purchase','billed'=>(float)$bill->total,'paid'=>0,'discount'=>0,
+                'status'=>(float)$bill->due_amount <= 0 ? 'paid' : ((float)$bill->paid_amount > 0 ? 'partial' : 'due'),'id'=>'shop-'.$bill->id,
+            ];
+            foreach ($bill->transactions->where('type','debit') as $transaction) {
+                $events[] = [
+                    'date'=>$transaction->transaction_date,'sort_time'=>$transaction->created_at?->toDateTimeString() ?? ($transaction->transaction_date.' 12:00:00'),
+                    'type'=>'direct_payment','ref'=>'SHOP-'.$bill->id.' (Paid)','title'=>'Shop purchase payment ('.($transaction->account?->name ?? 'Cash/Bank').'): '.$title,
+                    'project'=>'Shop & Inventory','client'=>null,'category'=>'Inventory purchase','billed'=>0,'paid'=>(float)$transaction->amount,'discount'=>0,'status'=>'completed','id'=>'shop-pay-'.$transaction->id,
+                ];
+            }
+        }
+
         foreach ($payments as $payment) {
             if ($payment->status === 'voided') continue;
 
@@ -494,14 +517,14 @@ class VendorController extends Controller
         $totalDiscount = $completedPayments->sum('adjustment_amount');
 
         $stats = [
-            'totalBilled' => (float) $bills->sum('total_bill') + (float) ($vendor->opening_balance ?? 0),
-            'totalPaid' => (float) $bills->sum('paid_amount'),
-            'actualCashPaid' => (float) $totalCashPaid,
+            'totalBilled' => (float) $bills->sum('total_bill') + (float) $shopBills->sum('total') + (float) ($vendor->opening_balance ?? 0),
+            'totalPaid' => (float) $bills->sum('paid_amount') + (float) $shopBills->sum('paid_amount'),
+            'actualCashPaid' => (float) $totalCashPaid + (float) $shopBills->sum('paid_amount'),
             'totalDiscount' => (float) $totalDiscount,
-            'currentDue' => (float) $bills->sum('due_amount') + (float) ($vendor->opening_balance ?? 0),
+            'currentDue' => (float) $bills->sum('due_amount') + (float) $shopBills->sum('due_amount') + (float) ($vendor->opening_balance ?? 0),
             'walletBalance' => (float) $vendor->wallet_balance,
             'netDue' => max(
-                (float) $bills->sum('due_amount')
+                (float) $bills->sum('due_amount') + (float) $shopBills->sum('due_amount')
                 + (float) ($vendor->opening_balance ?? 0)
                 - (float) $vendor->wallet_balance,
                 0
@@ -513,6 +536,7 @@ class VendorController extends Controller
             'payments' => $payments,
             'ledgers' => $ledgers,
             'bills' => $bills,
+            'shopBills' => $shopBills,
             'statement' => $events,
             'directPayments' => $directPayments,
             'dateWisePayments' => $dateWisePayments,

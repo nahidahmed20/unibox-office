@@ -89,8 +89,8 @@ export default function Index({
             id: link.id,
             title: link.title,
             url: link.url,
-            category: categories.includes(link.category) ? link.category : 'Custom',
-            custom_category: categories.includes(link.category) ? '' : link.category,
+            category: !link.category ? '' : categories.includes(link.category) ? link.category : 'Custom',
+            custom_category: !link.category || categories.includes(link.category) ? '' : link.category,
             username_or_email: link.username_or_email || '',
             password: '',
             remove_password: false,
@@ -855,13 +855,14 @@ export default function Index({
                                 {/* Category Selection */}
                                 <div>
                                     <label className="block text-[12px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                                        Category <span className="text-rose-500">*</span>
+                                        Category <span className="text-slate-400 font-normal normal-case">(Optional)</span>
                                     </label>
                                     <CustomSelect
                                         value={data.category}
                                         onChange={(e) => setData('category', e.target.value)}
                                         className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none shadow-sm transition-all"
                                     >
+                                        <option value="">No category (General)</option>
                                         {categories.map((c) => (
                                             <option key={c} value={c}>{c}</option>
                                         ))}

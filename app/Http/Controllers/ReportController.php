@@ -119,8 +119,12 @@ class ReportController extends Controller
             'name' => $a->name,
             'value' => (float) $a->purchase_price
         ]);
-        $shopProducts = \App\Models\ShopProduct::orderBy('name')->get(['id','name','sku','unit','stock_quantity','cost_price'])->map(fn ($p) => [
-            'name' => $p->name, 'sku' => $p->sku, 'quantity' => (float)$p->stock_quantity, 'stock' => $p->stock_quantity.' '.$p->unit, 'unit' => $p->unit,
+        $shopProducts = \App\Models\ShopProduct::orderBy('name')->get(['id','name','sku','unit','product_type','stock_quantity','cost_price'])->map(fn ($p) => [
+            'name' => $p->name, 'sku' => $p->sku, 'product_type' => match ($p->product_type) {
+                'raw_material' => 'Raw material',
+                'manufactured' => 'Made in shop',
+                default => 'Bought for resale',
+            }, 'quantity' => (float)$p->stock_quantity, 'stock' => $p->stock_quantity.' '.$p->unit, 'unit' => $p->unit,
             'unit_cost' => (float)$p->cost_price, 'value' => round((float)$p->stock_quantity * (float)$p->cost_price, 2),
         ]);
 
@@ -136,6 +140,9 @@ class ReportController extends Controller
             'unpaid_salaries' => (float) $unpaidSalariesTotal,
             'asset_value' => (float) $assetsList->sum('value'),
             'shop_stock_value' => $shopPosition['stock_value'],
+            'shop_raw_material_stock_value' => $shopPosition['raw_material_stock_value'],
+            'shop_manufactured_stock_value' => $shopPosition['manufactured_stock_value'],
+            'shop_resale_stock_value' => $shopPosition['resale_stock_value'],
             'shop_receivable' => $shopPosition['sales_due'],
             'shop_payable' => $shopPosition['purchase_due'],
             'staff_advance' => $staffAdvances->sum('balance'),
@@ -552,6 +559,9 @@ class ReportController extends Controller
             'shop_damage_loss' => $shopSummary['damage_loss'],
             'shop_net_profit' => $shopSummary['net_profit'],
             'shop_stock_value' => $shopSummary['stock_value'],
+            'shop_raw_material_stock_value' => $shopSummary['raw_material_stock_value'],
+            'shop_manufactured_stock_value' => $shopSummary['manufactured_stock_value'],
+            'shop_resale_stock_value' => $shopSummary['resale_stock_value'],
             'shop_purchase_total' => $shopSummary['purchases'],
             'shop_sales_due' => $shopSummary['sales_due'],
             'shop_purchase_due' => $shopSummary['purchase_due'],
