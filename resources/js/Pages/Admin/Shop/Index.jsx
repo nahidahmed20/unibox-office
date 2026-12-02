@@ -25,11 +25,16 @@ function Pagination({ total, page, perPage, onChange, onPerPageChange }) {
     return <div style={{ order: -1 }} className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs font-semibold text-slate-500"><div className="flex flex-wrap items-center gap-2"><span>Show</span><CustomSelect value={perPage} onChange={e=>onPerPageChange(e.target.value)} className="w-[105px]"><option value="10">10</option><option value="25">25</option><option value="100">100</option><option value="500">500</option><option value="1000">1000</option><option value="all">All</option></CustomSelect><span>Showing {from}–{to} of {total}</span></div>{pages > 1 && <div className="flex items-center gap-2"><button type="button" disabled={current <= 1} onClick={() => onChange(current - 1)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Previous</button><span>Page {current} / {pages}</span><button type="button" disabled={current >= pages} onClick={() => onChange(current + 1)} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Next</button></div>}</div>;
 }
 
-export default function Index({ products = [], documents = [], expenses = [], accounts = [], vendors = [], advanceUsers = [], employees = [], lowStock = [], movements = [], productProfit = [], productions = [], summary = {}, filters = {} }) {
+export default function Index({ products = [], documents = [], expenses = [], accounts = [], vendors: initialVendors = [], advanceUsers = [], employees = [], lowStock = [], movements = [], productProfit = [], productions = [], summary = {}, filters = {} }) {
     const [tab, setTab] = useState('overview');
+    const [vendors, setVendors] = useState(initialVendors);
     const [editingProduct, setEditingProduct] = useState(null);
     const [editingPurchase, setEditingPurchase] = useState(null);
     const [showingPurchase, setShowingPurchase] = useState(null);
+    const [showQuickVendorModal, setShowQuickVendorModal] = useState(false);
+    const [quickVendor, setQuickVendor] = useState({ name: '', company_name: '', phone: '', address: '' });
+    const [quickVendorErrors, setQuickVendorErrors] = useState({});
+    const [savingQuickVendor, setSavingQuickVendor] = useState(false);
     const [showingProduct, setShowingProduct] = useState(false);
     const [productDetails, setProductDetails] = useState(null);
     const [loadingProductDetails, setLoadingProductDetails] = useState(false);
@@ -53,6 +58,7 @@ export default function Index({ products = [], documents = [], expenses = [], ac
     const [docPayment, setDocPayment] = useState(null);
     const payment = useForm({ amount: '', account_id: '', account_payments: [{ account_id: '', amount: '' }], advance_user_id: '', staff_advance_amount: '0', vendor_advance_amount: '0', date: today });
     const [productSearch, setProductSearch] = useState('');
+    useEffect(() => setVendors(initialVendors), [initialVendors]);
     const allErrors = { ...product.errors, ...purchase.errors, ...sale.errors, ...adjustment.errors, ...expense.errors, ...payment.errors, ...production.errors };
     const clearAllErrors = () => [product, purchase, sale, adjustment, expense, payment, production].forEach(form => form.clearErrors());
     const itemLineTotal = (row, kind = tab) => kind === 'purchase' && row.line_total !== '' && row.line_total != null
@@ -86,7 +92,7 @@ export default function Index({ products = [], documents = [], expenses = [], ac
         const next = { ...prev, [key]: value };
         const paid = purchasePaymentMode === 'full' ? purchaseTotal : purchasePaymentMode === 'credit' ? 0 : Number(next.paid_amount || 0);
         const accountAmount = Math.max(0, paid - Number(next.staff_advance_amount || 0) - Number(next.vendor_advance_amount || 0));
-        if (prev.account_payments?.length === 1 && prev.account_payments[0]?.account_id) {
+        if (prev.account_payments?.length === 1) {
             next.account_payments = [{ ...prev.account_payments[0], amount: accountAmount > 0 ? accountAmount.toFixed(2) : '' }];
         }
         return next;
@@ -94,7 +100,7 @@ export default function Index({ products = [], documents = [], expenses = [], ac
     const updateDuePayment = (key, value) => payment.setData(prev => {
         const next = { ...prev, [key]: value };
         const accountAmount = Math.max(0, Number(next.amount || 0) - Number(next.staff_advance_amount || 0) - Number(next.vendor_advance_amount || 0));
-        if (prev.account_payments?.length === 1 && prev.account_payments[0]?.account_id) {
+        if (prev.account_payments?.length === 1) {
             next.account_payments = [{ ...prev.account_payments[0], amount: accountAmount > 0 ? accountAmount.toFixed(2) : '' }];
         }
         return next;
@@ -143,6 +149,28 @@ export default function Index({ products = [], documents = [], expenses = [], ac
             Swal.fire({ icon: 'error', title: 'Could not load product details', text: error.response?.data?.message || 'Please try again.' });
         } finally {
             setLoadingProductDetails(false);
+        }
+    };
+    const createQuickVendor = async e => {
+        e.preventDefault();
+        setSavingQuickVendor(true);
+        setQuickVendorErrors({});
+        try {
+            const response = await axios.post(route('admin.shop.vendors.store'), quickVendor);
+            const vendor = response.data.vendor;
+            setVendors(current => [vendor, ...current.filter(existing => Number(existing.id) !== Number(vendor.id))]);
+            purchase.setData(prev => ({ ...prev, vendor_id: String(vendor.id), party_name: vendor.company_name || vendor.name }));
+            setQuickVendor({ name: '', company_name: '', phone: '', address: '' });
+            setShowQuickVendorModal(false);
+            Swal.fire({ icon: 'success', title: 'Supplier created', timer: 1500, showConfirmButton: false });
+        } catch (error) {
+            if (error.response?.status === 422) {
+                setQuickVendorErrors(error.response.data.errors || {});
+            } else {
+                Swal.fire({ icon: 'error', title: 'Could not create supplier', text: error.response?.data?.message || 'Please try again.' });
+            }
+        } finally {
+            setSavingQuickVendor(false);
         }
     };
     const deleteProduct = p => Swal.fire({ title: 'Delete this product?', text: `${p.name} can only be deleted if it has no stock or history.`, icon: 'warning', showCancelButton: true, confirmButtonText: 'Delete', confirmButtonColor: '#e11d48' }).then(result => {
@@ -432,7 +460,13 @@ export default function Index({ products = [], documents = [], expenses = [], ac
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                         <Field title="Purchase date"><input required type="date" className={input} value={form.data.document_date} onChange={e => form.setData('document_date', e.target.value)} /></Field>
                         <Field title="Invoice number (optional)"><input className={input} value={form.data.reference} onChange={e => form.setData('reference', e.target.value)} placeholder="Supplier receipt number" /></Field>
-                        <Field title="Registered vendor (optional)"><Select options={vendors.map(v => ({ value: v.id, label: v.company_name ? `${v.name} ? ${v.company_name}` : v.name }))} value={form.data.vendor_id} onChange={opt => form.setData(prev => ({ ...prev, vendor_id: opt?.value || '', party_name: opt?.label || prev.party_name }))} placeholder="Select vendor..." className="w-full" /></Field>
+                        <div>
+                            <div className="mb-1.5 flex items-center justify-between gap-2">
+                                <span className={label}>Registered supplier (optional)</span>
+                                <button type="button" onClick={() => { setQuickVendorErrors({}); setShowQuickVendorModal(true); }} className="shrink-0 text-[11px] font-extrabold text-indigo-600 hover:text-indigo-800">+ Add supplier</button>
+                            </div>
+                            <Select options={vendors.map(v => ({ value: v.id, label: v.company_name ? `${v.name} · ${v.company_name}` : v.name }))} value={form.data.vendor_id} onChange={opt => form.setData(prev => ({ ...prev, vendor_id: opt?.value || '', party_name: opt?.label || prev.party_name }))} placeholder="Select supplier..." className="w-full" />
+                        </div>
                         <Field title="Supplier name (if not listed)"><input className={input} value={form.data.party_name} onChange={e => form.setData('party_name', e.target.value)} placeholder="Optional supplier name" /></Field>
                         <Field title="Discount"><input type="number" min="0" max={draftSubtotal} step="0.01" className={input} value={form.data.discount} onChange={e => form.setData('discount', e.target.value)} /></Field>
                     </div>
@@ -673,6 +707,25 @@ export default function Index({ products = [], documents = [], expenses = [], ac
             </Card>
         </div>}
 
+        {showQuickVendorModal && <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/70 p-4" onClick={() => setShowQuickVendorModal(false)}>
+            <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+                <div className="mb-4 flex items-start justify-between gap-3">
+                    <div><h3 className="text-lg font-black text-slate-900">Add supplier</h3><p className="text-xs text-slate-500">Create the supplier and attach it to this inventory purchase.</p></div>
+                    <button type="button" onClick={() => setShowQuickVendorModal(false)} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Close supplier form"><i className="fa-solid fa-xmark" /></button>
+                </div>
+                <form className="space-y-3" onSubmit={createQuickVendor}>
+                    <Field title="Supplier name"><input required autoFocus className={input} value={quickVendor.name} onChange={e => setQuickVendor(prev => ({ ...prev, name: e.target.value }))} /></Field>
+                    <Field title="Company name (optional)"><input className={input} value={quickVendor.company_name} onChange={e => setQuickVendor(prev => ({ ...prev, company_name: e.target.value }))} /></Field>
+                    <Field title="Phone (optional)"><input type="tel" className={input} value={quickVendor.phone} onChange={e => setQuickVendor(prev => ({ ...prev, phone: e.target.value }))} /></Field>
+                    <Field title="Address (optional)"><textarea rows="2" className={input} value={quickVendor.address} onChange={e => setQuickVendor(prev => ({ ...prev, address: e.target.value }))} /></Field>
+                    {Object.values(quickVendorErrors).flat().map((message, index) => <p key={index} className="text-xs font-bold text-rose-600">{message}</p>)}
+                    <div className="flex justify-end gap-2 pt-2">
+                        <button type="button" onClick={() => setShowQuickVendorModal(false)} className="rounded-xl border px-4 py-2 text-sm font-bold">Cancel</button>
+                        <button type="submit" disabled={savingQuickVendor} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50">{savingQuickVendor ? 'Saving…' : 'Create and select supplier'}</button>
+                    </div>
+                </form>
+            </div>
+        </div>}
         {showingPurchase && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/70 p-3 sm:p-6" onClick={() => setShowingPurchase(null)}><div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-slate-50 shadow-2xl" onClick={e => e.stopPropagation()}>
             <header className="flex items-center justify-between bg-slate-900 px-5 py-4 text-white"><div><h3 className="text-lg font-black">Purchase {showingPurchase.reference || `#${showingPurchase.id}`}</h3><p className="text-xs text-slate-300">{showingPurchase.document_date} · {showingPurchase.vendor?.company_name || showingPurchase.vendor?.name || showingPurchase.party_name || 'Supplier not specified'}</p></div><button type="button" title="Close details" aria-label="Close details" onClick={() => setShowingPurchase(null)} className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/10"><i className="fa-solid fa-xmark" /></button></header>
             <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-6">

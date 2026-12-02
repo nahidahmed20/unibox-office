@@ -8,12 +8,10 @@ import TableExportButtons from '@/Components/TableExportButtons';
 import AccountAllocationFields from '@/Components/AccountAllocationFields';
 
 const INVESTOR_TYPE_META = {
-    lender: { label: 'Lender', chip: 'border-amber-500 bg-amber-50 text-amber-700', avatar: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
     partner: { label: 'Partner', chip: 'border-indigo-500 bg-indigo-50 text-indigo-700', avatar: 'bg-indigo-100 text-indigo-700', dot: 'bg-indigo-500' },
     owner: { label: 'Owner', chip: 'border-emerald-500 bg-emerald-50 text-emerald-700', avatar: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
 };
 const INVESTMENT_TYPE_META = {
-    loan: { label: 'Loan', chip: 'border-slate-500 bg-slate-50 text-slate-700', icon: 'fa-hand-holding-dollar' },
     equity: { label: 'Equity', chip: 'border-violet-500 bg-violet-50 text-violet-700', icon: 'fa-chart-pie' },
 };
 
@@ -87,7 +85,7 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
 
     const { data, setData, post, put, delete: destroy, reset, processing, errors, clearErrors } = useForm({
         id: '', account_id: '', account_payments: [{ account_id: '', amount: '' }], amount: '',
-        investor_name: '', investor_phone: '', investor_type: 'lender', investment_type: 'loan',
+        investor_name: '', investor_phone: '', investor_type: 'owner', investment_type: 'equity',
         date: new Date().toISOString().slice(0, 10), purpose: 'Business Capital', note: ''
     });
 
@@ -105,7 +103,7 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
 
     const openCreateModal = () => {
         clearErrors();
-        setData({ id: '', account_id: '', account_payments: [{ account_id: '', amount: '' }], amount: '', investor_name: '', investor_phone: '', investor_type: 'lender', investment_type: 'loan', date: new Date().toISOString().slice(0, 10), purpose: 'Business Capital', note: '' });
+        setData({ id: '', account_id: '', account_payments: [{ account_id: '', amount: '' }], amount: '', investor_name: '', investor_phone: '', investor_type: 'owner', investment_type: 'equity', date: new Date().toISOString().slice(0, 10), purpose: 'Business Capital', note: '' });
         setEditMode(false); setShowModal(true);
     };
 
@@ -118,8 +116,8 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
             amount: inv.amount,
             investor_name: inv.investor?.name || '',
             investor_phone: inv.investor?.phone || '',
-            investor_type: inv.investor?.type || 'lender',
-            investment_type: inv.investment_type || 'loan',
+            investor_type: inv.investor?.type || 'owner',
+            investment_type: 'equity',
             date: inv.date,
             purpose: inv.purpose || 'Business Capital',
             note: inv.note || ''
@@ -191,12 +189,12 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
         const val = e.target.value;
         setData('investor_name', val);
         const exists = existingInvestors.find(inv => inv.name.toLowerCase() === val.toLowerCase());
-        if (exists) setData(prev => ({ ...prev, investor_phone: exists.phone || '', investor_type: exists.type }));
+        if (exists) setData(prev => ({ ...prev, investor_phone: exists.phone || '', investor_type: ['owner', 'partner'].includes(exists.type) ? exists.type : 'owner' }));
     };
 
     return (
         <AdminLayout>
-            <Head title="Investments & Loans" />
+            <Head title="Investments" />
 
             <style dangerouslySetInnerHTML={{__html: `
                 .custom-table-scroll::-webkit-scrollbar { height: 8px; }
@@ -217,8 +215,8 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
                         </div>
                         <div>
                             <div className="mb-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-indigo-600">Capital ledger</div>
-                            <h1 className="text-[27px] font-black leading-none tracking-tight text-slate-900 sm:text-[32px]">Investments &amp; Loans</h1>
-                            <p className="mt-2 max-w-lg text-[13.5px] font-medium leading-relaxed text-slate-500">Track business capital, loans, and manage principal and profit returns.</p>
+                            <h1 className="text-[27px] font-black leading-none tracking-tight text-slate-900 sm:text-[32px]">Investments</h1>
+                            <p className="mt-2 max-w-lg text-[13.5px] font-medium leading-relaxed text-slate-500">Track business investment capital and record returns.</p>
                         </div>
                     </div>
                 </div>
@@ -262,8 +260,8 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
                             <TableExportButtons
                                 headers={exportHeaders}
                                 rows={exportRows}
-                                filename="investments_loans_report"
-                                title="Investments & Loans Report"
+                                filename="investments_report"
+                                title="Investments Report"
                             />
                             {hasPermission('create_investment') && (
                                 <button onClick={openCreateModal} className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-[13px] font-extrabold text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-md">
@@ -441,7 +439,7 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
                                     <i className={`fa-solid ${editMode ? 'fa-pen-to-square' : 'fa-hand-holding-dollar'}`}></i> {editMode ? 'Update' : 'New Entry'}
                                 </div>
                                 <h3 className="text-[22px] font-black text-white tracking-tight relative z-10">
-                                    {editMode ? "Edit Record Info" : "Log New Investment / Loan"}
+                                    {editMode ? "Edit Record Info" : "Log New Investment"}
                                 </h3>
                             </div>
                             <button onClick={() => setShowModal(false)} className="text-white hover:bg-white/10 h-10 w-10 rounded-full flex items-center justify-center transition-colors shadow-sm bg-white/5 border border-white/10 relative z-10">
@@ -455,7 +453,7 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-slate-300 shadow-md">
                                     <div className="col-span-2 sm:col-span-1">
-                                        <label className={labelCls}>Investor/Lender Name <span className="text-red-600">*</span></label>
+                                        <label className={labelCls}>Investor Name <span className="text-red-600">*</span></label>
                                         <input type="text" list="investors" value={data.investor_name} onChange={handleInvestorNameChange} className={inputCls} placeholder="Start typing name..." required />
                                         <datalist id="investors">{existingInvestors.map((i, x) => <option key={x} value={i.name} />)}</datalist>
                                     </div>
@@ -466,7 +464,7 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
 
                                     <div className="col-span-2 sm:col-span-1">
                                         <label className={labelCls}>Person Type <span className="text-red-600">*</span></label>
-                                        <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
+                                        <div className="grid grid-cols-2 gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
                                             {Object.entries(INVESTOR_TYPE_META).map(([value, meta]) => (
                                                 <button key={value} type="button" onClick={() => setData('investor_type', value)} className={`rounded-lg border-2 px-2 py-2.5 text-center transition-all ${data.investor_type === value ? meta.chip + ' shadow-sm' : 'border-transparent bg-white text-slate-500 hover:border-slate-300'}`}>
                                                     <span className="block text-[12.5px] font-black">{meta.label}</span>
@@ -476,14 +474,9 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
                                     </div>
 
                                     <div className="col-span-2 sm:col-span-1">
-                                        <label className={labelCls}>Investment Type <span className="text-red-600">*</span></label>
-                                        <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
-                                            {Object.entries(INVESTMENT_TYPE_META).map(([value, meta]) => (
-                                                <button key={value} type="button" onClick={() => setData('investment_type', value)} className={`flex items-center justify-center gap-2 rounded-lg border-2 px-2 py-2.5 text-center transition-all ${data.investment_type === value ? meta.chip + ' shadow-sm' : 'border-transparent bg-white text-slate-500 hover:border-slate-300'}`}>
-                                                    <i className={`fa-solid ${meta.icon} text-[13px]`}></i>
-                                                    <span className="text-[12.5px] font-black">{meta.label}</span>
-                                                </button>
-                                            ))}
+                                        <label className={labelCls}>Record Type</label>
+                                        <div className="flex items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-black text-violet-700">
+                                                <i className="fa-solid fa-chart-pie"></i> Equity investment
                                         </div>
                                     </div>
                                 </div>
@@ -594,6 +587,10 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
                                     <div>
                                         <label className={labelCls}>Payment Date <span className="text-red-600">*</span></label>
                                         <input type="date" value={returnForm.data.payment_date} onChange={e => returnForm.setData('payment_date', e.target.value)} className={`${inputCls} border-slate-400 cursor-pointer`} required />
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                        <label className={labelCls}>Repayment Note <span className="text-slate-400 font-bold normal-case tracking-normal">(Optional)</span></label>
+                                        <textarea value={returnForm.data.note} onChange={e => returnForm.setData('note', e.target.value)} rows="2" className={`${inputCls} resize-none`} placeholder="Add a payment reference or note..." />
                                     </div>
                                 </div>
 

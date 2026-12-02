@@ -2,16 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{Account, Invoice, ProjectExpense, Expense, Investment, EmployeeProfile, Attendance, Project, Client, Task, Leave, Requisition, Notice, Transaction, Salary, Vendor, ClientAdvance, AdvanceBalance, VendorPayment, Asset};
+use App\Models\{Account, Invoice, ProjectExpense, Expense, Investment, EmployeeProfile, Attendance, Project, Client, Task, Leave, Requisition, Notice, Transaction, Salary, Vendor, ClientAdvance, AdvanceBalance, VendorPayment, Asset, Loan, LoanPayment};
 use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 use Carbon\Carbon;
 use App\Services\ShopAccountingSummary;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+        ]);
+
         $currentMonth = now()->month;
         $currentYear = now()->year;
 
@@ -55,13 +61,28 @@ class DashboardController extends Controller
         $actualInvestmentBalance = Investment::withSum('payments as returned_principal', 'principal_amount')
             ->get()
             ->sum(fn($investment) => max((float) $investment->amount - (float) ($investment->returned_principal ?? 0), 0));
+        $loanBorrowedQuery = Loan::query();
+        $loanRepaymentQuery = LoanPayment::query();
+        if ($request->filled('start_date')) {
+            $loanBorrowedQuery->whereDate('date', '>=', $request->start_date);
+            $loanRepaymentQuery->whereDate('payment_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $loanBorrowedQuery->whereDate('date', '<=', $request->end_date);
+            $loanRepaymentQuery->whereDate('payment_date', '<=', $request->end_date);
+        }
+        $totalLoansBorrowed = (float) $loanBorrowedQuery->sum('amount');
+        $totalLoanPrincipalReturned = (float) $loanRepaymentQuery->sum('principal_amount');
+        $totalLoanDue = Loan::withSum('payments as principal_returned', 'principal_amount')
+            ->get()
+            ->sum(fn (Loan $loan) => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0));
 
         $unpaidSalaries = Salary::whereIn('status', ['unpaid', 'partially_paid'])->sum('due_amount');
 
         // 3. Receivables & Market Payables (Vendors and Market Liabilities)
         // Keep gross invoice receivables here; unused client advances are already a separate payable.
         $totalReceivables = $totalClientDue + $employeeAdvance + $vendorAdvance + $shopAll['sales_due'];
-        $totalPayables = $vendorDue + $clientAdvance + $unpaidSalaries;
+        $totalPayables = $vendorDue + $clientAdvance + $unpaidSalaries + $totalLoanDue;
 
         // 4. Monthly Operational Data
         $shopMonth = app(ShopAccountingSummary::class)->between(now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString());
@@ -145,6 +166,9 @@ class DashboardController extends Controller
             'shopDamageLoss' => $shopMonth['damage_loss'],
             'shopProfit' => $shopMonth['net_profit'],
             'totalInvestment' => $actualInvestmentBalance,
+            'totalLoansBorrowed' => $totalLoansBorrowed,
+            'totalLoanPrincipalReturned' => $totalLoanPrincipalReturned,
+            'totalLoanDue' => $totalLoanDue,
 
             'vendorPaid' => $vendorPaid,
             'vendorDue' => $vendorDue,
@@ -254,6 +278,7 @@ class DashboardController extends Controller
             'recentNotices' => Notice::where('is_active', true)->latest()->take(4)->get(),
             'recentTasks' => Task::whereIn('status', ['todo', 'in_progress'])->latest()->take(5)->get(),
             'recentTransactions' => Transaction::with('account:id,name')->latest('transaction_date')->latest('id')->take(6)->get(),
+            'loanFilters' => $request->only(['start_date', 'end_date']),
         ]);
     }
 }

@@ -201,6 +201,41 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
     const advanceToApply = selectedInvoice
         ? Math.min(selectedInvoiceDue, Number(selectedInvoice.client?.available_advance || 0))
         : 0;
+    const invoiceExportTotals = invList.reduce((sum, invoice) => {
+        sum.grandTotal += Number(invoice.grand_total || 0);
+        sum.discount += Number(invoice.discount || 0);
+        sum.paid += getInvoicePaidAmount(invoice);
+        sum.due += getInvoiceDueAmount(invoice);
+        return sum;
+    }, { grandTotal: 0, discount: 0, paid: 0, due: 0 });
+    const invoiceExcelData = invList.map((inv, idx) => {
+        const paid = getInvoicePaidAmount(inv);
+        const due = getInvoiceDueAmount(inv);
+        return {
+            "SL": idx + 1,
+            "Invoice #": inv.invoice_number,
+            "Client": inv.client?.company_name || inv.client?.name || '',
+            "Date": inv.invoice_date,
+            "Grand Total (৳)": Number(inv.grand_total || 0),
+            "Discount (৳)": Number(inv.discount || 0),
+            "Paid (৳)": paid,
+            "Due (৳)": due,
+            "Status": (inv.status || '').toUpperCase()
+        };
+    });
+    if (invList.length) {
+        invoiceExcelData.push({
+            "SL": "",
+            "Invoice #": "TOTAL",
+            "Client": `Total of ${invList.length} exported invoices`,
+            "Date": "",
+            "Grand Total (৳)": invoiceExportTotals.grandTotal,
+            "Discount (৳)": invoiceExportTotals.discount,
+            "Paid (৳)": invoiceExportTotals.paid,
+            "Due (৳)": invoiceExportTotals.due,
+            "Status": ""
+        });
+    }
     const clientOptions = clients.map(c => ({ value: c.id, label: `${c.name} ${c.company_name ? `(${c.company_name})` : ''}` }));
     const yearOptions = years.map(y => ({ value: String(y), label: String(y) }));
 
@@ -341,7 +376,7 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                             </div>
                         </div>
                         <TableExportButtons
-                            headers={['INV #', 'Client', 'Invoice Date', 'Grand Total (BDT)', 'Discount (BDT)', 'Paid (BDT)', 'Due (BDT)', 'Status']}
+                            headers={['INV #', 'Client', 'Invoice Date', 'Grand Total (৳)', 'Discount (৳)', 'Paid (৳)', 'Due (৳)', 'Status']}
                             rows={(invoices.data || []).map(inv => {
                                 const paid = getInvoicePaidAmount(inv);
                                 const due = getInvoiceDueAmount(inv);
@@ -356,21 +391,7 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
                                     (inv.status || '').toUpperCase()
                                 ];
                             })}
-                            data={(invoices.data || []).map((inv, idx) => {
-                                const paid = getInvoicePaidAmount(inv);
-                                const due = getInvoiceDueAmount(inv);
-                                return {
-                                    "SL": idx + 1,
-                                    "Invoice #": inv.invoice_number,
-                                    "Client": inv.client?.company_name || inv.client?.name || '',
-                                    "Date": inv.invoice_date,
-                                    "Grand Total (BDT)": Number(inv.grand_total || 0),
-                                    "Discount (BDT)": Number(inv.discount || 0),
-                                    "Paid (BDT)": paid,
-                                    "Due (BDT)": due,
-                                    "Status": (inv.status || '').toUpperCase()
-                                };
-                            })}
+                            data={invoiceExcelData}
                             filename="Invoices"
                             title="Invoices Directory Report"
                             tableId="printable-table"

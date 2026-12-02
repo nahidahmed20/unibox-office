@@ -733,7 +733,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                         ) : payForm.data.payment_source === 'account' ? (
                                             <div>
                                                 <label className="block text-[11.5px] sm:text-[12px] font-black text-slate-700 uppercase tracking-widest mb-2">
-                                                    Select Payment Account <span className="text-red-600">*</span>
+                                                    Select Payment Account {Number(payForm.data.pay_amount || 0) > 0 && <span className="text-red-600">*</span>}
                                                 </label>
                                                 <AccountAllocationFields
                                                     accounts={accounts}
@@ -773,10 +773,10 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                     {/* AMOUNTS & CHARGES GRID */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                         <div>
-                                            <label className="block text-[11.5px] font-black text-emerald-700 uppercase tracking-widest mb-2">Pay Amount <span className="text-red-600">*</span></label>
+                                            <label className="block text-[11.5px] font-black text-emerald-700 uppercase tracking-widest mb-2">Pay Amount {!Number(payForm.data.adjustment_amount || 0) && <span className="text-red-600">*</span>}</label>
                                             <div className="relative">
                                                 <Taka className="absolute left-3.5 top-1/2 -translate-y-1/2 text-emerald-600 font-bold text-[15px]" />
-                                                <input type="number" step="0.01" min="0" value={payForm.data.pay_amount} onChange={e => { const payAmount = e.target.value; payForm.setData(prev => ({ ...prev, pay_amount: payAmount, account_payments: prev.payment_source === 'account' && prev.account_payments?.length === 1 ? [{ ...prev.account_payments[0], amount: payAmount }] : prev.account_payments })); }} placeholder="0.00" className="w-full rounded-xl border border-emerald-400 bg-emerald-50/40 pl-9 pr-3 py-3 text-[16px] font-black text-emerald-950 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 shadow-xs transition-all" required={!payForm.data.adjustment_amount} />
+                                                <input type="number" step="0.01" min="0" value={payForm.data.pay_amount} onChange={e => { const payAmount = e.target.value; payForm.setData(prev => ({ ...prev, pay_amount: payAmount, account_payments: prev.payment_source === 'account' && prev.account_payments?.length === 1 ? [{ ...prev.account_payments[0], amount: payAmount }] : prev.account_payments })); }} placeholder="0.00" className="w-full rounded-xl border border-emerald-400 bg-emerald-50/40 pl-9 pr-3 py-3 text-[16px] font-black text-emerald-950 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 shadow-xs transition-all" required={!Number(payForm.data.adjustment_amount || 0)} />
                                             </div>
                                             {payForm.errors.pay_amount && <span className="mt-1 block text-[11px] font-bold text-red-600">{payForm.errors.pay_amount}</span>}
                                         </div>

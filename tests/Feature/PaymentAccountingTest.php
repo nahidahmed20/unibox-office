@@ -264,6 +264,43 @@ class PaymentAccountingTest extends TestCase
             ->etc());
     }
 
+    public function test_vendor_statement_displays_newest_events_first_with_chronological_balances(): void
+    {
+        $vendor = Vendor::create(['name' => 'Statement Vendor']);
+
+        ProjectExpense::create([
+            'project_id' => $this->project->id,
+            'expense_category_id' => $this->category->id,
+            'title' => 'Earlier bill',
+            'vendor_id' => $vendor->id,
+            'total_bill' => 1000,
+            'paid_amount' => 0,
+            'due_amount' => 1000,
+            'payment_status' => 'unpaid',
+            'date' => '2026-09-01',
+            'logged_by' => $this->staff->id,
+        ]);
+        ProjectExpense::create([
+            'project_id' => $this->project->id,
+            'expense_category_id' => $this->category->id,
+            'title' => 'Later bill',
+            'vendor_id' => $vendor->id,
+            'total_bill' => 2000,
+            'paid_amount' => 0,
+            'due_amount' => 2000,
+            'payment_status' => 'unpaid',
+            'date' => '2026-09-10',
+            'logged_by' => $this->staff->id,
+        ]);
+
+        $this->get(route('admin.vendors.show', $vendor))->assertInertia(fn (Assert $p) => $p
+            ->where('statement.0.date', '2026-09-10')
+            ->where('statement.0.balance', 3000)
+            ->where('statement.1.date', '2026-09-01')
+            ->where('statement.1.balance', 1000)
+            ->etc());
+    }
+
     public function test_project_expense_can_open_vendor_payment_for_its_due(): void
     {
         $vendor = Vendor::create(['name' => 'Due Vendor']);
@@ -690,6 +727,66 @@ class PaymentAccountingTest extends TestCase
         $this->assertEquals(10000, $this->account->fresh()->current_balance);
     }
 
+    public function test_vendor_bill_can_be_fully_settled_with_discount_and_zero_cash_payment(): void
+    {
+        $vendor = Vendor::create(['name' => 'Discount Vendor']);
+        $this->post(route('admin.project-expenses.store'), $this->expenseData([
+            'vendor_id' => $vendor->id,
+            'total_bill' => 500,
+            'paid_amount' => 0,
+            'bank_charge' => 0,
+        ]))->assertSessionHasNoErrors();
+        $bill = ProjectExpense::firstOrFail();
+
+        $this->post(route('admin.vendors.pay', $vendor), [
+            'project_expense_ids' => [$bill->id],
+            'payment_source' => 'account',
+            'pay_amount' => 0,
+            'adjustment_amount' => 500,
+            'bank_charge' => 0,
+            'date' => '2026-09-10',
+        ])->assertSessionHasNoErrors();
+
+        $payment = VendorPayment::firstOrFail();
+        $this->assertEquals(0, $payment->pay_amount);
+        $this->assertEquals(500, $payment->adjustment_amount);
+        $this->assertEquals(500, $bill->fresh()->paid_amount);
+        $this->assertEquals(0, $bill->fresh()->due_amount);
+        $this->assertEquals(10000, $this->account->fresh()->current_balance);
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
+    public function test_invoice_can_be_fully_discounted_with_zero_cash_payment(): void
+    {
+        $client = Client::create(['name' => 'Discount Client']);
+        $invoice = Invoice::create([
+            'client_id' => $client->id,
+            'invoice_number' => 'INV-DISCOUNT-ONLY',
+            'invoice_date' => '2026-09-01',
+            'due_date' => '2026-09-30',
+            'sub_total' => 500,
+            'grand_total' => 500,
+            'advance_used' => 0,
+            'status' => 'unpaid',
+        ]);
+
+        $this->post(route('invoice-payments.store'), [
+            'client_id' => $client->id,
+            'invoices' => [['id' => $invoice->id, 'pay_amount' => 0, 'discount' => 500]],
+            'advance_amount' => 0,
+            'account_payments' => [],
+            'payment_date' => '2026-09-10',
+        ])->assertSessionHasNoErrors();
+
+        $payment = InvoicePayment::firstOrFail();
+        $this->assertEquals(0, $payment->amount);
+        $this->assertEquals(500, $payment->discount_amount);
+        $this->assertEquals(0, $invoice->fresh()->grand_total);
+        $this->assertEquals('paid', $invoice->fresh()->status);
+        $this->assertEquals(10000, $this->account->fresh()->current_balance);
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
     public function test_vendor_bank_charge_can_be_corrected_without_changing_bill_settlement(): void
     {
         $vendor = Vendor::create(['name' => 'Printer']);
@@ -766,7 +863,7 @@ class PaymentAccountingTest extends TestCase
         $investment = \App\Models\Investment::create([
             'investor_id' => $investor->id,
             'account_id' => $this->account->id,
-            'investment_type' => 'loan',
+            'investment_type' => 'equity',
             'amount' => 500,
             'date' => $date,
         ]);
@@ -1124,8 +1221,8 @@ class PaymentAccountingTest extends TestCase
 
         $investmentPayload = [
             'investor_name' => 'Split Investor',
-            'investor_type' => 'lender',
-            'investment_type' => 'loan',
+            'investor_type' => 'owner',
+            'investment_type' => 'equity',
             'amount' => 1000,
             'date' => '2026-09-16',
             'account_payments' => [
@@ -1158,6 +1255,7 @@ class PaymentAccountingTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertEquals(10250, $this->account->fresh()->current_balance);
         $this->assertEquals(5430, $second->fresh()->current_balance);
-        $this->assertDatabaseCount('transactions', 4);
+        $this->assertSame(4, Transaction::query()->count());
     }
+
 }

@@ -76,6 +76,22 @@ class ShopController extends Controller
         ]);
     }
 
+    public function storeVendor(Request $request)
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'company_name' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:20|unique:vendors,phone',
+            'address' => 'nullable|string',
+        ]);
+
+        $vendor = Vendor::create($data);
+
+        return response()->json([
+            'vendor' => $vendor->only(['id', 'name', 'company_name', 'phone', 'wallet_balance']),
+        ], 201);
+    }
+
     public function showProduct(ShopProduct $product)
     {
         $product->loadCount(['movements']);

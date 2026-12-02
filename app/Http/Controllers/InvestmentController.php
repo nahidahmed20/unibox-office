@@ -15,7 +15,7 @@ class InvestmentController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Investment::with(['account', 'investor'])
+        $query = Investment::where('investment_type', 'equity')->with(['account', 'investor'])
             ->withSum('payments as returned_principal', 'principal_amount')
             ->withSum('payments as returned_profit', 'profit_amount'); 
 
@@ -66,18 +66,7 @@ class InvestmentController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'investor_name'   => 'required|string|max:255',
-            'investor_phone'  => 'nullable|string|max:20',
-            'investor_type'   => 'required|in:owner,partner,lender',
-            'investment_type' => 'required|in:equity,loan',
-            'account_id'      => 'nullable|exists:accounts,id',
-            'account_payments' => 'nullable|array',
-            'amount'          => 'required|numeric|min:1',
-            'date'            => 'required|date',
-            'purpose'         => 'nullable|string|max:255',
-            'note'            => 'nullable|string',
-        ]);
+        $validated = $this->validatedInvestmentInput($request);
         $allocations = app(\App\Services\AccountAllocationService::class)->fromRequest($validated, (float) $validated['amount']);
         $validated['account_id'] = $allocations[0]['account_id'];
         unset($validated['account_payments']);
@@ -102,7 +91,7 @@ class InvestmentController extends Controller
             $investment->save();
             app(\App\Services\AccountAllocationService::class)->replace(
                 $investment, $allocations, 'credit', $validated['date'],
-                'Investment/Loan received from ' . $investor->name . ($validated['purpose'] ? " ({$validated['purpose']})" : '')
+                'Investment received from ' . $investor->name . ($validated['purpose'] ? " ({$validated['purpose']})" : '')
             );
         });
 
@@ -111,18 +100,7 @@ class InvestmentController extends Controller
 
     public function update(Request $request, $id)
     {
-        $validated = $request->validate([
-            'investor_name'   => 'required|string|max:255',
-            'investor_phone'  => 'nullable|string|max:20',
-            'investor_type'   => 'required|in:owner,partner,lender',
-            'investment_type' => 'required|in:equity,loan',
-            'account_id'      => 'nullable|exists:accounts,id',
-            'account_payments' => 'nullable|array',
-            'amount'          => 'required|numeric|min:1',
-            'date'            => 'required|date',
-            'purpose'         => 'nullable|string|max:255',
-            'note'            => 'nullable|string',
-        ]);
+        $validated = $this->validatedInvestmentInput($request);
         $allocations = app(\App\Services\AccountAllocationService::class)->fromRequest($validated, (float) $validated['amount']);
         $validated['account_id'] = $allocations[0]['account_id'];
         unset($validated['account_payments']);
@@ -165,11 +143,32 @@ class InvestmentController extends Controller
 
             $service->replace(
                 $investment, $allocations, 'credit', $validated['date'],
-                'Investment/Loan received from ' . $investor->name . ($validated['purpose'] ? " ({$validated['purpose']})" : '')
+                'Investment received from ' . $investor->name . ($validated['purpose'] ? " ({$validated['purpose']})" : '')
             );
         });
 
         return redirect()->back()->with('success', 'Investment updated successfully.');
+    }
+
+    private function validatedInvestmentInput(Request $request): array
+    {
+        $validated = $request->validate([
+            'investor_name'   => 'required|string|max:255',
+            'investor_phone'  => 'nullable|string|max:20',
+            'investor_type'   => 'required|in:owner,partner',
+            'investment_type' => 'required|in:equity',
+            'account_id'      => 'nullable|exists:accounts,id',
+            'account_payments' => 'nullable|array',
+            'amount'          => 'required|numeric|min:1',
+            'date'            => 'required|date',
+            'purpose'         => 'nullable|string|max:255',
+            'note'            => 'nullable|string',
+        ]);
+        return $validated + [
+            'investor_phone' => null,
+            'purpose' => null,
+            'note' => null,
+        ];
     }
     
     public function destroy($id)
@@ -214,6 +213,7 @@ class InvestmentController extends Controller
             'payment_date'     => 'required|date',
             'note'             => 'nullable|string',
         ]);
+        $validated += ['note' => null];
         $totalPayable = (float) $validated['principal_amount'] + (float) $validated['profit_amount'];
         $allocations = app(\App\Services\AccountAllocationService::class)->fromRequest($validated, $totalPayable);
         $validated['account_id'] = $allocations[0]['account_id'];

@@ -18,7 +18,15 @@ export default function AccountAllocationFields({ accounts = [], rows = [], onCh
         <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex items-center justify-between">
                 <p className="text-sm font-bold text-slate-700">Account allocations</p>
-                <button type="button" onClick={addRow} className="text-sm font-semibold text-indigo-600">+ Add account</button>
+                <button
+                    type="button"
+                    onClick={addRow}
+                    aria-label="Add account"
+                    title="Add account"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-indigo-600 transition hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                >
+                    <i className="fa-solid fa-plus" aria-hidden="true"></i>
+                </button>
             </div>
             {rows.map((row, index) => (
                 <div key={index} className={`grid gap-2 ${allowCharges ? "grid-cols-1 md:grid-cols-4" : "grid-cols-1 md:grid-cols-3"}`}>
@@ -30,11 +38,21 @@ export default function AccountAllocationFields({ accounts = [], rows = [], onCh
                         isClearable
                         className="w-full"
                     />
-                    <input type="number" min="0.01" step="0.01" className="rounded-lg border-slate-300 text-sm" placeholder="Amount" value={row.amount} onChange={(e) => update(index, "amount", e.target.value)} />
+                    <input type="number" min={expected > 0 ? "0.01" : "0"} step="0.01" className="rounded-lg border-slate-300 text-sm" placeholder="Amount" value={row.amount} onChange={(e) => update(index, "amount", e.target.value)} />
                     {allowCharges && <input type="number" min="0" step="0.01" className="rounded-lg border-slate-300 text-sm" placeholder="Bank charge" value={row.bank_charge ?? ""} onChange={(e) => update(index, "bank_charge", e.target.value)} />}
                     <div className="flex items-center justify-between text-xs text-slate-500">
                         <span>Balance: {Number(accounts.find((account) => Number(account.id) === Number(row.account_id))?.current_balance || 0).toLocaleString()}</span>
-                        {rows.length > 1 && <button type="button" onClick={() => removeRow(index)} className="font-semibold text-red-600">Remove</button>}
+                        {rows.length > 1 && (
+                            <button
+                                type="button"
+                                onClick={() => removeRow(index)}
+                                aria-label={`Remove account allocation ${index + 1}`}
+                                title="Remove account"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 transition hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                            >
+                                <i className="fa-solid fa-trash-can" aria-hidden="true"></i>
+                            </button>
+                        )}
                     </div>
                 </div>
             ))}

@@ -9,7 +9,7 @@ const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
 );
 
-export default function MasterSummary({ filters, accounts, clientDues, vendorDues, clientAdvances, vendorAdvances, staffAdvances, projectExpensesTotal, projectValueTotal, projectDiscountTotal = 0, officeExpensesTotal, sampleExpensesTotal = 0, payrollTotal, shopSummary = {} }) {
+export default function MasterSummary({ filters, accounts, clientDues, vendorDues, clientAdvances, vendorAdvances, staffAdvances, loanPositions = [], loansBorrowedInPeriod = 0, loanPrincipalReturnedInPeriod = 0, loanInterestPaidInPeriod = 0, projectExpensesTotal, projectValueTotal, projectDiscountTotal = 0, officeExpensesTotal, sampleExpensesTotal = 0, payrollTotal, shopSummary = {} }) {
     const [startDate, setStartDate] = useState(filters?.start_date || '');
     const [endDate, setEndDate] = useState(filters?.end_date || '');
 
@@ -31,6 +31,7 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
     const totalClientAdvances = clientAdvances.reduce((sum, c) => sum + Number(c.balance), 0);
     const totalVendorAdvances = vendorAdvances.reduce((sum, v) => sum + Number(v.balance), 0);
     const totalStaffAdvances = staffAdvances.reduce((sum, s) => sum + Number(s.balance), 0);
+    const totalLoanDue = loanPositions.reduce((sum, loan) => sum + Number(loan.balance || 0), 0);
     const excelHeaders = ['Category', 'Name', 'Company', 'Balance (BDT)'];
     const excelRows = [
         ...accounts.map(row => ['Bank & Cash Balances', row.name, '', Number(row.current_balance || 0)]),
@@ -45,6 +46,8 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
         ['Client Advances Received — TOTAL', '', '', totalClientAdvances],
         ...vendorAdvances.map(row => ['Vendor Advances Given', row.name, row.company_name || '', Number(row.balance || 0)]),
         ['Vendor Advances Given — TOTAL', '', '', totalVendorAdvances],
+        ...loanPositions.map(row => ['Borrowed Loans Outstanding', row.name, '', Number(row.balance || 0)]),
+        ['Borrowed Loans Outstanding — TOTAL', '', '', totalLoanDue],
     ];
 
     excelRows.push(
@@ -64,6 +67,7 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
             { title: 'Staff Advances Given', sheet: 'Staff Advances', name: 'Staff Name' },
             { title: 'Client Advances Received', sheet: 'Client Advances', name: 'Client Name' },
             { title: 'Vendor Advances Given', sheet: 'Vendor Advances', name: 'Vendor Name' },
+            { title: 'Borrowed Loans Outstanding', sheet: 'Loans Due', name: 'Lender' },
         ];
         const workbook = XLSX.utils.book_new();
         sections.forEach(section => {
@@ -88,6 +92,19 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
             }
             XLSX.utils.book_append_sheet(workbook, worksheet, section.sheet);
         });
+        const loanRows = [
+            ['Borrowing and repayment summary'],
+            ['Borrowed in selected period', Number(loansBorrowedInPeriod || 0)],
+            ['Principal repaid in selected period', Number(loanPrincipalReturnedInPeriod || 0)],
+            ['Interest paid in selected period', Number(loanInterestPaidInPeriod || 0)],
+            ['Current outstanding loans', totalLoanDue],
+            [],
+            ['Lender', 'Borrowed', 'Principal returned', 'Balance due'],
+            ...(loanPositions.length ? loanPositions.map(row => [row.name, Number(row.borrowed || 0), Number(row.returned || 0), Number(row.balance || 0)]) : [['No outstanding loans', 0, 0, 0]]),
+        ];
+        const loansSheet = XLSX.utils.aoa_to_sheet(loanRows);
+        loansSheet['!cols'] = [{ wch: 32 }, { wch: 22 }, { wch: 22 }, { wch: 22 }];
+        XLSX.utils.book_append_sheet(workbook, loansSheet, 'Loan Activity');
         const fileData = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
         saveAs(new Blob([fileData], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `master_summary_${new Date().toISOString().slice(0, 10)}.xlsx`);
     };
@@ -199,7 +216,33 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                                 </div>
                             </div>
 
-                            {/* 4. Staff Advances */}
+                            {/* 4. Outstanding Borrowed Loans */}
+                            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                                <div className="px-5 py-4 border-b border-gray-100 bg-amber-50 flex justify-between items-center">
+                                    <h3 className="font-black text-gray-800 text-[14px]"><i className="fa-solid fa-hand-holding-dollar text-amber-600 mr-2"></i>Borrowed Loans Outstanding</h3>
+                                    <span className="font-black text-amber-700 text-[16px]"><Taka />{totalLoanDue.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="flex flex-wrap justify-between gap-2 border-b border-gray-100 bg-amber-50/40 px-4 py-2 text-[11px] font-semibold text-gray-600">
+                                    <span>Borrowed in period: <b className="text-emerald-700"><Taka className="text-[9px]"/>{Number(loansBorrowedInPeriod).toLocaleString('en-IN')}</b></span>
+                                    <span>Principal repaid: <b className="text-indigo-700"><Taka className="text-[9px]"/>{Number(loanPrincipalReturnedInPeriod).toLocaleString('en-IN')}</b></span>
+                                    <span>Interest paid: <b className="text-violet-700"><Taka className="text-[9px]"/>{Number(loanInterestPaidInPeriod).toLocaleString('en-IN')}</b></span>
+                                </div>
+                                <div className="p-2 max-h-[250px] overflow-y-auto">
+                                    <table className="w-full text-left text-sm">
+                                        <tbody>
+                                            {loanPositions.map(loan => (
+                                                <tr key={loan.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50">
+                                                    <td className="px-3 py-2.5 font-semibold text-gray-700">{loan.name}</td>
+                                                    <td className="px-3 py-2.5 text-right font-bold text-gray-900 tabular-nums"><Taka className="text-[10px] opacity-50"/>{Number(loan.balance).toLocaleString('en-IN')}</td>
+                                                </tr>
+                                            ))}
+                                            {loanPositions.length === 0 && <tr><td colSpan="2" className="px-3 py-4 text-center text-gray-400 font-medium">No outstanding loans</td></tr>}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            {/* 5. Staff Advances */}
                             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden md:col-span-2">
                                 <div className="px-5 py-4 border-b border-gray-100 bg-blue-50 flex justify-between items-center">
                                     <h3 className="font-black text-gray-800 text-[14px]"><i className="fa-solid fa-user-tie text-blue-500 mr-2"></i>Staff Advances Given</h3>

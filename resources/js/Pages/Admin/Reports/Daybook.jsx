@@ -357,6 +357,7 @@ export default function Daybook({ selectedDate, formattedDate, summary, accountS
                             <div className="bg-orange-50 border border-orange-100 p-4 rounded-2xl text-right print-bg min-w-[200px]">
                                 <span className="block text-[11px] font-bold uppercase text-orange-500 mb-1">Total Payables (To Give)</span>
                                 <span className="text-[22px] font-black text-orange-700 tabular-nums">৳ {Number(marketSnapshot.payable).toLocaleString('en-IN')}</span>
+                                {Number(marketSnapshot.loan_payable) > 0 && <span className="mt-1 block text-[11px] font-semibold text-orange-600">Includes loan balance: ৳ {Number(marketSnapshot.loan_payable).toLocaleString('en-IN')}</span>}
                             </div>
                         </div>
                     </div>

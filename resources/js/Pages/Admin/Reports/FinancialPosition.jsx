@@ -17,6 +17,7 @@ const holdings = [
 
 const obligations = [
     ['investment_balance', 'Net investment', 'fa-arrow-trend-up', 'indigo', 'Gross investment less returned principal'],
+    ['loan_balance', 'Outstanding loans', 'fa-hand-holding-dollar', 'rose', 'Borrowed principal still to be repaid'],
     ['client_advance', 'Client advance', 'fa-wallet', 'cyan', 'Unused advance received from clients'],
     ['vendor_due', 'Vendor payable', 'fa-truck-field', 'rose', 'Opening and project bills still payable'],
     ['shop_payable', 'Shop supplier payable', 'fa-store', 'rose', 'Unpaid shop purchases'],
@@ -111,7 +112,7 @@ function Breakdown({ title, icon, rows, columns, empty = 'No records found' }) {
     );
 }
 
-export default function FinancialPosition({ summary = {}, accounts = [], clientAdvances = [], vendorPositions = [], clientDues = [], staffAdvances = [], alerts = [], unpaidSalariesDetails = [], activeInvestments = [], assetsList = [], shopProducts = [] }) {
+export default function FinancialPosition({ summary = {}, accounts = [], clientAdvances = [], vendorPositions = [], clientDues = [], staffAdvances = [], alerts = [], unpaidSalariesDetails = [], activeInvestments = [], activeLoans = [], assetsList = [], shopProducts = [] }) {
     
     // 🟢 Net Worth / Position Calculation
     const totalHoldings = useMemo(() => {
@@ -202,7 +203,7 @@ export default function FinancialPosition({ summary = {}, accounts = [], clientA
 
             {/* KPI groups */}
             <Group title="What you hold" hint="Cash, money owed to you, and physical assets." items={holdings} summary={summary} cols="lg:grid-cols-3 xl:grid-cols-5" />
-            <Group title="What you owe" hint="Investor capital, client advances, vendor bills and salaries." items={obligations} summary={summary} cols="xl:grid-cols-4" />
+            <Group title="What you owe" hint="Borrowed loans, investor capital, client advances, vendor bills and salaries." items={obligations} summary={summary} cols="xl:grid-cols-4" />
 
             {/* Breakdowns */}
             <section>
@@ -222,6 +223,7 @@ export default function FinancialPosition({ summary = {}, accounts = [], clientA
                     <Breakdown title="Unpaid salaries liability" icon="fa-users-slash" rows={unpaidSalariesDetails} columns={[{ key: 'name', label: 'Staff' }, { key: 'month', label: 'Month' }, { key: 'due', label: 'Pending due', number: true, highlight: 'text-rose-700' }]} empty="All salaries are paid." />
                     
                     <Breakdown title="Active investments liability" icon="fa-arrow-trend-up" rows={activeInvestments} columns={[{ key: 'name', label: 'Investor' }, { key: 'gross', label: 'Gross', number: true }, { key: 'returned', label: 'Returned', number: true }, { key: 'balance', label: 'Balance due', number: true, highlight: 'text-indigo-700' }]} empty="No active investments." />
+                    <Breakdown title="Outstanding borrowed loans" icon="fa-hand-holding-dollar" rows={activeLoans} columns={[{ key: 'name', label: 'Lender' }, { key: 'borrowed', label: 'Borrowed', number: true }, { key: 'returned', label: 'Principal returned', number: true }, { key: 'balance', label: 'Balance due', number: true, highlight: 'text-rose-700' }]} empty="No outstanding loans." />
                     
                     {/* 🟢 NEW: Assets Breakdown */}
                     <Breakdown title="Company Assets" icon="fa-boxes-stacked" rows={assetsList} columns={[{ key: 'name', label: 'Asset Name' }, { key: 'value', label: 'Purchase Value', number: true, highlight: 'text-violet-700' }]} empty="No assets recorded." />

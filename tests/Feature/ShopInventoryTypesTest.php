@@ -388,6 +388,60 @@ class ShopInventoryTypesTest extends TestCase
         $this->assertSame(300.0, (float) $vendor->fresh()->wallet_balance);
     }
 
+    public function test_quick_created_supplier_can_be_linked_to_a_partial_inventory_bill_with_split_payment(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole(Role::firstOrCreate(['name' => 'Super Admin']));
+        $this->actingAs($admin);
+
+        $staff = User::factory()->create();
+        $advance = Advance::create(['user_id' => $staff->id, 'amount' => 2000, 'date' => '2026-11-30']);
+        $account = Account::create(['name' => 'Shop Cash', 'type' => 'cash', 'current_balance' => 2000]);
+        $product = ShopProduct::create([
+            'name' => 'Raw clay',
+            'product_type' => 'raw_material',
+            'unit' => 'kg',
+            'stock_quantity' => 0,
+            'cost_price' => 0,
+        ]);
+
+        $vendorResponse = $this->postJson(route('admin.shop.vendors.store'), [
+            'name' => 'New Clay Supplier',
+            'company_name' => 'Clay Supply Co.',
+            'phone' => '01700000001',
+        ])->assertCreated()
+            ->assertJsonPath('vendor.name', 'New Clay Supplier');
+        $vendorId = $vendorResponse->json('vendor.id');
+
+        $this->post(route('admin.shop.purchases.store'), [
+            'vendor_id' => $vendorId,
+            'party_name' => 'Clay Supply Co.',
+            'document_date' => '2026-11-30',
+            'paid_amount' => 3000,
+            'account_payments' => [['account_id' => $account->id, 'amount' => 1000]],
+            'advance_user_id' => $staff->id,
+            'staff_advance_amount' => 2000,
+            'vendor_advance_amount' => 0,
+            'items' => [[
+                'product_id' => $product->id,
+                'quantity' => 10,
+                'purchase_unit' => 'kg',
+                'conversion_factor' => 1,
+                'unit_price' => 500,
+                'line_total' => 5000,
+            ]],
+        ])->assertSessionHasNoErrors();
+
+        $document = \App\Models\ShopDocument::firstOrFail();
+        $this->assertSame((int) $vendorId, (int) $document->vendor_id);
+        $this->assertSame(5000.0, (float) $document->total);
+        $this->assertSame(3000.0, (float) $document->paid_amount);
+        $this->assertSame(2000.0, (float) $document->due_amount);
+        $this->assertSame(2000.0, (float) $advance->fresh()->settled_amount);
+        $this->assertSame(1000.0, (float) $account->fresh()->current_balance);
+        $this->assertSame(2000.0, (float) Vendor::findOrFail($vendorId)->total_due);
+    }
+
     public function test_purchase_due_payment_can_use_accounts_staff_and_supplier_advance_and_delete_reverses_them(): void
     {
         $admin = User::factory()->create();

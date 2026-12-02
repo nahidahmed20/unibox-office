@@ -17,13 +17,15 @@ export default function MonthlyBalance({ rows = [], summary = {}, years = [], ac
     const selectedAccount = accounts.find((a) => Number(a.id) === Number(filters.account_id));
     const scopeLabel = selectedAccount ? selectedAccount.name : 'All accounts';
 
-    const exportHeaders = ['Month', 'Opening (Tk)', 'Deposit (+) (Tk)', 'Withdraw (-) (Tk)', 'Closing (Tk)', 'Net Change (Tk)', 'Transactions'];
+    const exportHeaders = ['Month', 'Opening (Tk)', 'Deposit (+) (Tk)', 'Withdraw (-) (Tk)', 'Loans Borrowed (Tk)', 'Loan Repayments (Tk)', 'Closing (Tk)', 'Net Change (Tk)', 'Transactions'];
     const exportRows = useMemo(() => {
         const list = (rows || []).map((r) => [
             r.label || '—',
             Number(r.opening || 0),
             Number(r.deposit || 0),
             Number(r.withdraw || 0),
+            Number(r.loan_received || 0),
+            Number(r.loan_repaid || 0),
             Number(r.closing || 0),
             Number((r.closing || 0) - (r.opening || 0)),
             Number(r.count || 0)
@@ -34,6 +36,8 @@ export default function MonthlyBalance({ rows = [], summary = {}, years = [], ac
                 Number(summary.opening || 0),
                 Number(summary.deposit || 0),
                 Number(summary.withdraw || 0),
+                Number(summary.loan_received || 0),
+                Number(summary.loan_repaid || 0),
                 Number(summary.closing || 0),
                 Number((summary.closing || 0) - (summary.opening || 0)),
                 ''
@@ -46,6 +50,8 @@ export default function MonthlyBalance({ rows = [], summary = {}, years = [], ac
         { label: 'Year Opening', sub: 'Start of the year', value: summary.opening, icon: 'fa-flag', tone: 'text-slate-900', bg: 'bg-slate-100 text-slate-600' },
         { label: 'Total Deposit', sub: 'Total money in', value: summary.deposit, icon: 'fa-arrow-down', tone: 'text-emerald-600', bg: 'bg-emerald-50 text-emerald-600', prefix: '+' },
         { label: 'Total Withdraw', sub: 'Total money out', value: summary.withdraw, icon: 'fa-arrow-up', tone: 'text-rose-600', bg: 'bg-rose-50 text-rose-600', prefix: '-' },
+        { label: 'Loans Borrowed', sub: 'Cash received as loans', value: summary.loan_received, icon: 'fa-hand-holding-dollar', tone: 'text-emerald-700', bg: 'bg-emerald-50 text-emerald-600', prefix: '+' },
+        { label: 'Loan Repayments', sub: 'Cash paid back to lenders', value: summary.loan_repaid, icon: 'fa-money-bill-transfer', tone: 'text-amber-700', bg: 'bg-amber-50 text-amber-600', prefix: '-' },
         { label: 'Closing Balance', sub: 'Current closing balance', value: summary.closing, icon: 'fa-wallet', tone: 'text-indigo-700', bg: 'bg-indigo-50 text-indigo-600' },
     ];
 
@@ -107,7 +113,7 @@ export default function MonthlyBalance({ rows = [], summary = {}, years = [], ac
                     </div>
 
                     {/* Summary cards */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         {cards.map((c) => (
                             <div key={c.label} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
                                 <div className="flex items-center justify-between">
@@ -136,13 +142,15 @@ export default function MonthlyBalance({ rows = [], summary = {}, years = [], ac
                         </div>
 
                         <div className="overflow-x-auto">
-                            <table className="w-full min-w-[820px] text-left">
+                            <table className="w-full min-w-[1100px] text-left">
                                 <thead>
                                     <tr className="bg-gray-50 text-[11.5px] font-bold uppercase tracking-wider text-gray-500">
                                         <th className="px-6 py-3.5">Month</th>
                                         <th className="px-6 py-3.5 text-right">Opening</th>
                                         <th className="px-6 py-3.5 text-right">Deposit (+)</th>
                                         <th className="px-6 py-3.5 text-right">Withdraw (−)</th>
+                                        <th className="px-6 py-3.5 text-right">Loans Borrowed</th>
+                                        <th className="px-6 py-3.5 text-right">Loan Repayments</th>
                                         <th className="px-6 py-3.5 text-right">Closing</th>
                                         <th className="px-6 py-3.5 text-right">Change</th>
                                     </tr>
@@ -150,7 +158,7 @@ export default function MonthlyBalance({ rows = [], summary = {}, years = [], ac
                                 <tbody className="divide-y divide-gray-100 text-[14px]">
                                     {rows.length === 0 && (
                                         <tr>
-                                            <td colSpan={6} className="px-6 py-14 text-center text-gray-400">
+                                            <td colSpan={8} className="px-6 py-14 text-center text-gray-400">
                                                 No transactions found for this year.
                                             </td>
                                         </tr>
@@ -175,6 +183,8 @@ export default function MonthlyBalance({ rows = [], summary = {}, years = [], ac
                                                 <td className="px-6 py-4 text-right font-semibold tabular-nums text-gray-700">৳ {money(r.opening)}</td>
                                                 <td className="px-6 py-4 text-right font-semibold tabular-nums text-emerald-600">{r.deposit > 0 ? `+ ৳ ${money(r.deposit)}` : '—'}</td>
                                                 <td className="px-6 py-4 text-right font-semibold tabular-nums text-rose-600">{r.withdraw > 0 ? `- ৳ ${money(r.withdraw)}` : '—'}</td>
+                                                <td className="px-6 py-4 text-right font-semibold tabular-nums text-emerald-700">{r.loan_received > 0 ? `+ ৳ ${money(r.loan_received)}` : '—'}</td>
+                                                <td className="px-6 py-4 text-right font-semibold tabular-nums text-amber-700">{r.loan_repaid > 0 ? `- ৳ ${money(r.loan_repaid)}` : '—'}</td>
                                                 <td className={`px-6 py-4 text-right font-black tabular-nums ${r.closing < 0 ? 'text-rose-600' : 'text-gray-900'}`}>৳ {money(r.closing)}</td>
                                                 <td className={`px-6 py-4 text-right text-[13px] font-bold tabular-nums ${change > 0 ? 'text-emerald-600' : change < 0 ? 'text-rose-600' : 'text-gray-400'}`}>
                                                     {change > 0 ? '▲' : change < 0 ? '▼' : ''} {money(Math.abs(change))}
@@ -190,6 +200,8 @@ export default function MonthlyBalance({ rows = [], summary = {}, years = [], ac
                                             <td className="px-6 py-4 text-right tabular-nums text-gray-700">৳ {money(summary.opening)}</td>
                                             <td className="px-6 py-4 text-right tabular-nums text-emerald-600">+ ৳ {money(summary.deposit)}</td>
                                             <td className="px-6 py-4 text-right tabular-nums text-rose-600">- ৳ {money(summary.withdraw)}</td>
+                                            <td className="px-6 py-4 text-right tabular-nums text-emerald-700">+ ৳ {money(summary.loan_received)}</td>
+                                            <td className="px-6 py-4 text-right tabular-nums text-amber-700">- ৳ {money(summary.loan_repaid)}</td>
                                             <td className="px-6 py-4 text-right tabular-nums text-indigo-700">৳ {money(summary.closing)}</td>
                                             <td className="px-6 py-4"></td>
                                         </tr>

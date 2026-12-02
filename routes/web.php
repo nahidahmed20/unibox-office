@@ -14,6 +14,7 @@ use App\Http\Controllers\EmployeeProfileController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InvestmentController;
+use App\Http\Controllers\LoanController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoicePaymentController;
 use App\Http\Controllers\LeaveController;
@@ -96,6 +97,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('expense-categories', ExpenseCategoryController::class)->names('admin.expense-categories');
 
     Route::get('shop', [ShopController::class, 'index'])->name('admin.shop.index');
+    Route::post('shop/vendors', [ShopController::class, 'storeVendor'])->name('admin.shop.vendors.store');
     Route::get('shop/products/{product}', [ShopController::class, 'showProduct'])->name('admin.shop.products.show');
     Route::post('shop/products', [ShopController::class, 'storeProduct'])->name('admin.shop.products.store');
     Route::patch('shop/products/{product}', [ShopController::class, 'updateProduct'])->name('admin.shop.products.update');
@@ -111,6 +113,9 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/investments/{id}/return', [InvestmentController::class, 'returnMoney'])->name('admin.investments.return');
     Route::resource('investments', InvestmentController::class)->names('admin.investments');
+    Route::post('loans/bulk-repay', [LoanController::class, 'bulkRepay'])->name('admin.loans.bulk-repay');
+    Route::post('loans/{loan}/repay', [LoanController::class, 'repay'])->name('admin.loans.repay');
+    Route::resource('loans', LoanController::class)->only(['index', 'store', 'update', 'destroy'])->names('admin.loans');
     Route::post('/advances/{id}/return', [AdvanceController::class, 'returnMoney'])->name('admin.advances.returnMoney');
     Route::get('/advances/ledger/{userId}', [AdvanceController::class, 'employeeLedger'])
     ->name('admin.advances.employeeLedger');

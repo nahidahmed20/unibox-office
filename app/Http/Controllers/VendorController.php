@@ -506,6 +506,7 @@ class VendorController extends Controller
             $ev['balance'] = round($running, 2);
         }
         unset($ev);
+        $events = array_reverse($events);
 
         krsort($paymentByDate);
         $dateWisePayments = array_values($paymentByDate);

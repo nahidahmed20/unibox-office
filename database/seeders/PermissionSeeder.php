@@ -40,6 +40,7 @@ class PermissionSeeder extends Seeder
             'view_expence_category', 'create_expence_category', 'edit_expence_category', 'delete_expence_category',
             'view_expense', 'view_expence', 'view_expences', 'edit_expence', 'delete_expence',
             'view_investment', 'create_investment', 'edit_investment', 'delete_investment',
+            'view_loan', 'create_loan', 'edit_loan', 'delete_loan', 'manage_loans',
             'view_receive_payment', 'create_receive_payment', 'edit_receive_payment', 'delete_receive_payment',
             'delete_vendor_payment', 'add_advance_vendor', 'return_advance_vendor',
             'view_leave', 'create_leave', 'edit_leave', 'delete_leave',

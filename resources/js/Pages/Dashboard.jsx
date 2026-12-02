@@ -74,6 +74,7 @@ export default function Dashboard({
     recentNotices = [],
     recentTasks = [],
     recentTransactions = [],
+    loanFilters = {},
 }) {
     const { auth } = usePage().props;
     const [duesTab, setDuesTab] = useState("client_dues"); // 'client_dues' | 'vendor_dues'
@@ -155,6 +156,12 @@ export default function Dashboard({
                                             className="inline-flex items-center gap-2 rounded-xl bg-[#C89B3C] hover:bg-[#b88b2e] text-slate-950 px-4 py-2 text-[12.5px] font-black transition-all shadow-md"
                                         >
                                             <i className="fa-solid fa-plus text-[11px]"></i> New Invoice
+                                        </Link>
+                                        <Link
+                                            href={route("admin.loans.index")}
+                                            className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 px-4 py-2 text-[12.5px] font-bold transition-all"
+                                        >
+                                            <i className="fa-solid fa-hand-holding-dollar text-amber-300"></i> Loans Ledger
                                         </Link>
                                     </>
                                 )}
@@ -436,6 +443,13 @@ export default function Dashboard({
                                         <span className="font-black text-amber-800 tabular-nums">৳{Number(stats.unpaidSalaries || 0).toLocaleString("en-IN")}</span>
                                     </Link>
                                     <Link
+                                        href={route("admin.loans.index")}
+                                        className="flex items-center justify-between bg-white/90 hover:bg-white px-3.5 py-2 rounded-xl border border-rose-100 text-[12.5px] font-bold text-slate-700 transition-all shadow-2xs"
+                                    >
+                                        <span><i className="fa-solid fa-hand-holding-dollar text-rose-600 mr-2"></i>Outstanding Loans</span>
+                                        <span className="font-black text-rose-800 tabular-nums">৳{Number(stats.totalLoanDue || 0).toLocaleString("en-IN")}</span>
+                                    </Link>
+                                    <Link
                                         href={route("admin.client-advances.index")}
                                         className="flex items-center justify-between bg-white/90 hover:bg-white px-3.5 py-2 rounded-xl border border-rose-100 text-[12.5px] font-bold text-slate-700 transition-all shadow-2xs"
                                     >
@@ -614,9 +628,9 @@ export default function Dashboard({
                         value={money(stats.monthlyCashIn)}
                         icon="fa-arrow-down-to-bracket"
                         gradient="bg-gradient-to-br from-emerald-400 to-teal-500"
-                        note="Invoice Collections + Client Advances"
+                        note="Includes all receipts, including borrowed loan funds"
                         noteColor="text-emerald-600"
-                        href={route("invoice-payments.index")}
+                        href={route("admin.account.transactions")}
                     />
                     <StatCard
                         label="Cash Out (This Month)"
@@ -638,6 +652,16 @@ export default function Dashboard({
                         note="Total Company Investment Balance"
                         noteColor="text-purple-600"
                         href={route("admin.investments.index")}
+                    />
+                    <StatCard
+                        label="Current Loan Balance"
+                        subLabel="Total principal still owed"
+                        value={money(stats.totalLoanDue)}
+                        icon="fa-hand-holding-dollar"
+                        gradient="bg-gradient-to-br from-rose-500 to-orange-500"
+                        note="Current balance, independent of date filter"
+                        noteColor="text-slate-500"
+                        href={route("admin.loans.index")}
                     />
                     <StatCard
                         label="Total Asset Value"
@@ -690,6 +714,39 @@ export default function Dashboard({
                         href={route("admin.project-expenses.index")}
                     />
                 </div>
+
+                <section className="rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+                        <div>
+                            <h2 className="text-base font-black text-slate-900">Loan Activity Summary</h2>
+                            <p className="mt-1 text-xs font-medium text-slate-500">Filter borrowing and principal repayments by transaction date. Current balance remains a live snapshot.</p>
+                        </div>
+                        <form method="get" action={route("dashboard")} className="flex flex-wrap items-end gap-3">
+                            <label className="text-[11px] font-bold text-slate-600">
+                                From
+                                <input type="date" name="start_date" defaultValue={loanFilters.start_date || ""} className="mt-1 block rounded-xl border-slate-200 text-sm" />
+                            </label>
+                            <label className="text-[11px] font-bold text-slate-600">
+                                To
+                                <input type="date" name="end_date" defaultValue={loanFilters.end_date || ""} className="mt-1 block rounded-xl border-slate-200 text-sm" />
+                            </label>
+                            <button type="submit" className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-slate-700">Apply</button>
+                            {(loanFilters.start_date || loanFilters.end_date) && (
+                                <Link href={route("dashboard")} className="px-2 py-2.5 text-xs font-bold text-slate-500 hover:text-slate-900">Clear</Link>
+                            )}
+                        </form>
+                    </div>
+                    <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="rounded-2xl bg-emerald-50 p-4">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700">Borrowed in selected period</p>
+                            <p className="mt-1 text-xl font-black text-emerald-900">৳{Number(stats.totalLoansBorrowed || 0).toLocaleString("en-IN")}</p>
+                        </div>
+                        <div className="rounded-2xl bg-amber-50 p-4">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">Principal repaid in selected period</p>
+                            <p className="mt-1 text-xl font-black text-amber-900">৳{Number(stats.totalLoanPrincipalReturned || 0).toLocaleString("en-IN")}</p>
+                        </div>
+                    </div>
+                </section>
 
                 <div className="grid grid-cols-1 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div><p className="text-[10px] font-black uppercase tracking-wider text-indigo-500">Shop Sales · This Month</p><p className="mt-1 text-xl font-black text-indigo-900">{money(stats.shopSales)}</p></div>

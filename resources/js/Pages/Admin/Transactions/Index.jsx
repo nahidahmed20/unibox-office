@@ -296,7 +296,7 @@ export default function Index({
         if (viewMode === 'date_wise') {
             return ['Date', 'Account', 'Party / Entity', 'Company', 'Breakdown / Items', 'Type', 'Total Amount (৳)'];
         }
-        return ['SL', 'Date', 'Account', 'Party / Entity', 'Context', 'Description', 'Ref No', 'Type', 'Amount (৳)', 'Bank Charge (৳)'];
+        return ['SL', 'Date', 'Account', 'Party / Entity', 'Context', 'Description', 'Ref No', 'Type', 'Amount (৳)', 'Bank Charge (৳)', 'Party/date total (৳)'];
     }, [viewMode]);
 
     const exportRows = useMemo(() => {
@@ -314,18 +314,26 @@ export default function Index({
                 ];
             });
         }
-        return trxList.map((t, idx) => [
-            idx + 1,
-            t.transaction_date || '',
-            t.account?.name || 'N/A',
-            t.party_name || 'Manual Entry',
-            t.context_label || '-',
-            t.description || '',
-            t.reference_number || '-',
-            t.type?.toUpperCase() || '',
-            parseFloat(t.amount || 0).toFixed(2),
-            parseFloat(t.bank_charge || 0).toFixed(2)
-        ]);
+        const totalsByGroup = new Map(dateWiseGroups.map(group => [group.key, group.total_amount]));
+        const writtenTotals = new Set();
+        return trxList.map((t, idx) => {
+            const key = `${t.transaction_date}__${t.party_type || 'Manual'}__${t.party_name || 'Direct Entry'}__${t.type}`;
+            const showTotal = !writtenTotals.has(key);
+            writtenTotals.add(key);
+            return [
+                idx + 1,
+                t.transaction_date || '',
+                t.account?.name || 'N/A',
+                t.party_name || 'Manual Entry',
+                t.context_label || '-',
+                t.description || '',
+                t.reference_number || '-',
+                t.type?.toUpperCase() || '',
+                parseFloat(t.amount || 0).toFixed(2),
+                parseFloat(t.bank_charge || 0).toFixed(2),
+                showTotal ? Number(totalsByGroup.get(key) || 0).toFixed(2) : '',
+            ];
+        });
     }, [viewMode, dateWiseGroups, trxList]);
 
     const handlePrint = () => {

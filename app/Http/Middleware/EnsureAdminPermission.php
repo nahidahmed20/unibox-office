@@ -67,6 +67,12 @@ class EnsureAdminPermission
             'view' => ['view_investment', 'manage_investments', 'view_finance'],
             'create' => ['create_investment', 'manage_investments'], 'edit' => ['edit_investment', 'manage_investments'], 'delete' => ['delete_investment', 'manage_investments'],
         ],
+        'admin.loans' => [
+            'view' => ['view_loan', 'manage_loans', 'view_finance', 'view_investment', 'manage_investments'],
+            'create' => ['create_loan', 'manage_loans', 'create_investment', 'manage_investments'],
+            'edit' => ['edit_loan', 'manage_loans', 'edit_investment', 'manage_investments'],
+            'delete' => ['delete_loan', 'manage_loans', 'delete_investment', 'manage_investments'],
+        ],
         'admin.invoices' => [
             'view' => ['view_invoices', 'view_finance'],
             'create' => ['create_invoice'], 'edit' => ['edit_invoice'], 'delete' => ['delete_invoice'],
@@ -157,6 +163,8 @@ class EnsureAdminPermission
         'admin.invoices.apply-advance' => ['edit_invoice'],
         'admin.invoices.print' => ['view_invoices'],
         'admin.investments.return' => ['edit_investment', 'manage_investments'],
+        'admin.loans.repay' => ['create_loan', 'manage_loans', 'create_investment', 'manage_investments'],
+        'admin.loans.bulk-repay' => ['create_loan', 'manage_loans', 'create_investment', 'manage_investments'],
         'admin.advances.returnMoney' => ['return_advance'],
         'admin.advances.employeeLedger' => ['view_advance', 'view_client_advance'],
         'admin.salaries.add-payment' => ['create_salary', 'manage_salaries'],
