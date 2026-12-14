@@ -31,7 +31,8 @@
         "react-quill-new": "3.7.0",
         "react-select": "^5.10.2",
         "sweetalert2": "^11.26.25",
-        "xlsx": "^0.18.5"
+        "xlsx": "^0.18.5",
+        "xlsx-js-style": "^1.2.0"
     },
     "overrides": {
         "quill": "2.0.2"

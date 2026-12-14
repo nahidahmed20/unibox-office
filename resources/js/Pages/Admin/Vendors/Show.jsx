@@ -53,6 +53,7 @@ function BankChargeEditor({ payment, accounts, onSuccess }) {
                         </div>
                     </div>
                     <AccountAllocationFields accounts={accounts} rows={form.data.account_payments || []} total={form.data.pay_amount} allowCharges onChange={rows => form.setData(prev => ({ ...prev, account_payments: rows, bank_charge: rows.reduce((sum, row) => sum + (Number(row.bank_charge) || 0), 0) }))} />
+                    {form.errors.account_payments && <p className="mt-1 text-xs font-bold text-rose-600">{form.errors.account_payments}</p>}
 
                     <div className="flex items-center justify-between mt-4">
                         <div className="text-[11.5px] font-bold text-indigo-900 bg-white px-2.5 py-1 rounded border border-indigo-100">

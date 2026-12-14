@@ -294,6 +294,10 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
             ['Loan principal repaid in period', Number(summary.loan_principal_returned || 0)],
             ['Loan interest paid in period', Number(summary.loan_interest_paid || 0)],
             ['Current loan balance outstanding', Number(summary.loan_outstanding || 0)],
+            ['Loans lent in period', Number(summary.loan_lent || 0)],
+            ['Loan principal received in period', Number(summary.loan_principal_received || 0)],
+            ['Loan interest received in period', Number(summary.loan_interest_received || 0)],
+            ['Current loan receivable', Number(summary.loan_receivable || 0)],
             ['Shop sales', Number(summary.shop_sales || 0)],
             ['Shop purchase total', Number(summary.shop_purchase_total || 0)],
             ['Shop customer due', Number(summary.shop_sales_due || 0)],
@@ -304,6 +308,7 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
             ['Sample expenses', Number(summary.accrual_sample_cost || 0)],
             ['Payroll', Number(summary.accrual_salary_cost || 0)],
             ['Loan interest paid', Number(summary.loan_interest_paid || 0)],
+            ['Loan interest received', Number(summary.loan_interest_received || 0)],
             ['Shop cost of goods sold', Number(summary.shop_cogs || 0)],
             ['Shop operating expenses', Number(summary.shop_expenses || 0)],
             ['Shop damage / stock loss', Number(summary.shop_damage_loss || 0)],
@@ -347,7 +352,7 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
         addSheet('Sample Expenses', ['Date', 'Expense', 'Category', 'Amount', 'Bank Charge'], sampleExpenseDetails.map(row => [row.date, row.title, row.category || '', Number(row.amount || 0), Number(row.bank_charge || 0)]));
         addSheet('Payroll', ['Salary Month', 'Employee', 'Payment Date', 'Net Pay', 'Paid', 'Due', 'Status'], payrollDetails.map(row => [row.month_year, row.employee || '', row.payment_date || '', Number(row.net_pay || 0), Number(row.paid_amount || 0), Number(row.due_amount || 0), row.status]));
         addSheet('Shop Sales & Purchases', ['Date', 'Type', 'Reference', 'Party', 'Total', 'Paid', 'Due', 'Cost of Goods Sold'], shopDocumentDetails.map(row => [row.document_date, row.type, row.reference || '', row.party_name || '', Number(row.total || 0), Number(row.paid_amount || 0), Number(row.due_amount || 0), Number(row.cost_total || 0)]));
-        addSheet('Loans', ['Date', 'Activity', 'Lender', 'Principal', 'Interest', 'Total', 'Note'], loanActivityDetails.map(row => [row.date, row.activity, row.lender, Number(row.principal || 0), Number(row.interest || 0), Number(row.amount || 0), row.note || '']));
+        addSheet('Loans', ['Date', 'Activity', 'Person', 'Principal', 'Interest', 'Total', 'Note'], loanActivityDetails.map(row => [row.date, row.activity, row.lender, Number(row.principal || 0), Number(row.interest || 0), Number(row.amount || 0), row.note || '']));
         const suffix = (filterMonth || filterYear || startDate || endDate || 'all-period').replace(/[^a-zA-Z0-9-]/g, '_');
         XLSX.writeFile(workbook, `monthly_financial_report_${suffix}.xlsx`);
     };
@@ -473,6 +478,10 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                         ['Principal repaid in period', summary.loan_principal_returned, 'text-indigo-700'],
                         ['Interest paid in period', summary.loan_interest_paid, 'text-violet-700'],
                         ['Current outstanding loans', summary.loan_outstanding, 'text-rose-700'],
+                        ['Lent in period', summary.loan_lent, 'text-indigo-700'],
+                        ['Principal received in period', summary.loan_principal_received, 'text-emerald-700'],
+                        ['Interest received in period', summary.loan_interest_received, 'text-violet-700'],
+                        ['Current loan receivable', summary.loan_receivable, 'text-blue-700'],
                     ].map(([label, value, color]) => (
                         <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</p>
@@ -484,19 +493,19 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                 {loanActivityDetails.length > 0 && (
                     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div className="border-b border-slate-100 px-5 py-4">
-                            <h2 className="font-black text-slate-900">Borrowing and repayment activity</h2>
-                            <p className="mt-1 text-xs text-slate-500">Loan receipts and repayments within the selected date range.</p>
+                            <h2 className="font-black text-slate-900">Borrowing, lending, and settlement activity</h2>
+                            <p className="mt-1 text-xs text-slate-500">Loan disbursements, receipts, and settlements within the selected date range.</p>
                         </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
                                 <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                                    <tr><th className="px-5 py-3">Date</th><th>Activity</th><th>Lender</th><th>Principal</th><th>Interest</th><th>Total</th><th>Note</th></tr>
+                                    <tr><th className="px-5 py-3">Date</th><th>Activity</th><th>Person</th><th>Principal</th><th>Interest</th><th>Total</th><th>Note</th></tr>
                                 </thead>
                                 <tbody>
                                     {loanActivityDetails.map((row, index) => (
                                         <tr key={`${row.date}-${row.activity}-${index}`} className="border-t border-slate-100">
                                             <td className="px-5 py-3">{row.date}</td>
-                                            <td className={row.activity === 'Borrowed' ? 'font-bold text-emerald-700' : 'font-bold text-rose-700'}>{row.activity}</td>
+                                            <td className={`font-bold ${row.activity === 'Borrowed' || row.activity === 'Received' ? 'text-emerald-700' : row.activity === 'Lent' ? 'text-indigo-700' : 'text-rose-700'}`}>{row.activity}</td>
                                             <td>{row.lender}</td>
                                             <td>৳{fmt(row.principal)}</td>
                                             <td>৳{fmt(row.interest)}</td>

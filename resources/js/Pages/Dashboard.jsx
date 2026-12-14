@@ -407,6 +407,13 @@ export default function Dashboard({
                                         <span><i className="fa-solid fa-id-badge text-blue-600 mr-2"></i>Staff Advances</span>
                                         <span className="font-black text-blue-800 tabular-nums">৳{Number(stats.employeeAdvance || 0).toLocaleString("en-IN")}</span>
                                     </Link>
+                                    <Link
+                                        href={route("admin.loans.index")}
+                                        className="flex items-center justify-between bg-white/90 hover:bg-white px-3.5 py-2 rounded-xl border border-emerald-100 text-[12.5px] font-bold text-slate-700 transition-all shadow-2xs"
+                                    >
+                                        <span><i className="fa-solid fa-hand-holding-dollar text-indigo-600 mr-2"></i>Loans Lent</span>
+                                        <span className="font-black text-indigo-800 tabular-nums">৳{Number(stats.totalLoanReceivable || 0).toLocaleString("en-IN")}</span>
+                                    </Link>
                                 </div>
                             </div>
 
@@ -446,7 +453,7 @@ export default function Dashboard({
                                         href={route("admin.loans.index")}
                                         className="flex items-center justify-between bg-white/90 hover:bg-white px-3.5 py-2 rounded-xl border border-rose-100 text-[12.5px] font-bold text-slate-700 transition-all shadow-2xs"
                                     >
-                                        <span><i className="fa-solid fa-hand-holding-dollar text-rose-600 mr-2"></i>Outstanding Loans</span>
+                                        <span><i className="fa-solid fa-hand-holding-dollar text-rose-600 mr-2"></i>Borrowed Loans Payable</span>
                                         <span className="font-black text-rose-800 tabular-nums">৳{Number(stats.totalLoanDue || 0).toLocaleString("en-IN")}</span>
                                     </Link>
                                     <Link

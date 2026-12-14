@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\{Account, Advance, AdvanceBalance, Client, ClientAdvance, Expense, ExpenseCategory, Invoice, InvoicePayment, Project, ProjectExpense, Salary, Transaction, User, Vendor, VendorLedger, VendorPayment, VendorPaymentDetail};
+use App\Services\DefaultAccountService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
@@ -495,6 +496,42 @@ class PaymentAccountingTest extends TestCase
         $this->assertEquals(10000, $this->account->fresh()->current_balance);
     }
 
+    public function test_project_expense_account_payment_can_be_split_with_staff_advance_on_create_and_edit(): void
+    {
+        $advance = $this->advance(1500);
+
+        $this->post(route('admin.project-expenses.store'), $this->expenseData([
+            'bank_charge' => 0,
+            'paid_amount' => 1000,
+            'advance_user_id' => $this->staff->id,
+            'staff_advance_amount' => 300,
+            'account_payments' => [['account_id' => $this->account->id, 'amount' => 700, 'bank_charge' => 0]],
+        ]))->assertSessionHasNoErrors();
+
+        $expense = ProjectExpense::firstOrFail();
+        $this->assertEquals(300, $advance->fresh()->settled_amount);
+        $this->assertEquals($this->staff->id, $expense->advance_user_id);
+        $this->assertEquals(300, $expense->advance_amount);
+        $this->assertEquals(9300, $this->account->fresh()->current_balance);
+
+        $this->put(route('admin.project-expenses.update', $expense), $this->expenseData([
+            'bank_charge' => 0,
+            'paid_amount' => 1000,
+            'advance_user_id' => $this->staff->id,
+            'staff_advance_amount' => 200,
+            'account_payments' => [['account_id' => $this->account->id, 'amount' => 800, 'bank_charge' => 0]],
+        ]))->assertSessionHasNoErrors();
+
+        $expense->refresh();
+        $this->assertEquals(200, $advance->fresh()->settled_amount);
+        $this->assertEquals(200, $expense->advance_amount);
+        $this->assertEquals(9200, $this->account->fresh()->current_balance);
+
+        $this->delete(route('admin.project-expenses.destroy', $expense))->assertSessionHasNoErrors();
+        $this->assertEquals(0, $advance->fresh()->settled_amount);
+        $this->assertEquals(10000, $this->account->fresh()->current_balance);
+    }
+
     public function test_project_expense_does_not_fall_back_to_an_account_when_vendor_wallet_is_insufficient(): void
     {
         $this->staff->assignRole(\Spatie\Permission\Models\Role::findOrCreate('Super Admin', 'web'));
@@ -611,6 +648,54 @@ class PaymentAccountingTest extends TestCase
         $this->post(route('admin.vendors.add-advance', $vendor), ['undo_last' => true])->assertSessionHasNoErrors();
         $this->assertEquals(0, $vendor->fresh()->wallet_balance);
         $this->assertEquals(10000, $this->account->fresh()->current_balance);
+    }
+
+    public function test_vendor_advance_requires_an_explicit_account_even_when_a_default_is_configured(): void
+    {
+        $otherAccount = Account::create(['name' => 'Petty Cash', 'type' => 'cash', 'current_balance' => 5000]);
+        app(DefaultAccountService::class)->assign($otherAccount);
+        $vendor = Vendor::create(['name' => 'Printer']);
+
+        $this->post(route('admin.vendors.add-advance', $vendor), [
+            'amount' => 500,
+            'date' => '2026-08-10',
+        ])->assertSessionHasErrors('error');
+
+        $this->assertEquals(10000, $this->account->fresh()->current_balance);
+        $this->assertEquals(5000, $otherAccount->fresh()->current_balance);
+        $this->assertEquals(0, $vendor->fresh()->wallet_balance);
+        $this->assertDatabaseCount('vendor_ledgers', 0);
+        $this->assertDatabaseCount('transactions', 0);
+    }
+
+    public function test_default_account_can_be_changed_from_account_management(): void
+    {
+        $otherAccount = Account::create(['name' => 'Petty Cash', 'type' => 'cash', 'current_balance' => 5000]);
+
+        $this->post(route('admin.accounts.set-default', $otherAccount))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('accounts', ['id' => $this->account->id, 'is_default' => false]);
+        $this->assertDatabaseHas('accounts', ['id' => $otherAccount->id, 'is_default' => true]);
+        $this->get(route('admin.accounts.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('defaultAccount.id', $otherAccount->id)
+            ->etc());
+    }
+
+    public function test_deactivating_the_default_account_promotes_another_active_account(): void
+    {
+        $otherAccount = Account::create(['name' => 'Petty Cash', 'type' => 'cash', 'current_balance' => 5000]);
+        app(DefaultAccountService::class)->assign($this->account);
+
+        $this->put(route('admin.accounts.update', $this->account), [
+            'name' => $this->account->name,
+            'type' => $this->account->type,
+            'account_number' => '',
+            'opening_balance' => 0,
+            'is_active' => 0,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('accounts', ['id' => $this->account->id, 'is_active' => false, 'is_default' => false]);
+        $this->assertDatabaseHas('accounts', ['id' => $otherAccount->id, 'is_active' => true, 'is_default' => true]);
     }
 
     public function test_vendor_wallet_settlement_and_void_never_withdraw_the_same_money_twice(): void

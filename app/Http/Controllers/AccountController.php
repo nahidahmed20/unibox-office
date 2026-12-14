@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Transaction;
+use App\Services\DefaultAccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class AccountController extends Controller
@@ -86,6 +88,10 @@ class AccountController extends Controller
         DB::transaction(function () use ($validated, $openingBalance) {
             $account = Account::create($validated);
 
+            if ($account->is_active && !Account::where('is_default', true)->where('is_active', true)->exists()) {
+                app(DefaultAccountService::class)->assign($account);
+            }
+
             if ($openingBalance > 0) {
                 Transaction::create([
                     'account_id' => $account->id,
@@ -146,10 +152,39 @@ class AccountController extends Controller
                 unset($validated['opening_balance']);
             }
 
+            if ($account->is_default && !$validated['is_active']) {
+                $replacement = Account::where('is_active', true)
+                    ->whereKeyNot($account->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$replacement) {
+                    throw ValidationException::withMessages([
+                        'is_active' => 'Create or activate another account before deactivating the default account.',
+                    ]);
+                }
+
+                app(DefaultAccountService::class)->assign($replacement);
+                $validated['is_default'] = false;
+            }
+
             $account->update($validated);
         });
 
         return back()->with('success', 'Account updated successfully.');
+    }
+
+    public function setDefault(Account $account)
+    {
+        abort_unless(auth()->user()->hasAnyRole(['Super Admin', 'super-admin']), 403);
+
+        DB::transaction(function () use ($account) {
+            $lockedAccount = Account::whereKey($account->id)->lockForUpdate()->firstOrFail();
+            app(DefaultAccountService::class)->assign($lockedAccount);
+        });
+
+        return back()->with('success', 'Default account updated successfully.');
     }
 
     public function destroy($id)
@@ -163,6 +198,17 @@ class AccountController extends Controller
         }
 
         DB::transaction(function () use ($account) {
+            if ($account->is_default) {
+                $replacement = Account::where('is_active', true)
+                    ->whereKeyNot($account->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->first();
+                if ($replacement) {
+                    app(DefaultAccountService::class)->assign($replacement);
+                }
+            }
+
             Transaction::where('account_id', $account->id)->delete();
             $account->delete();
         });

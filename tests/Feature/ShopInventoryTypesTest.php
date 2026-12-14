@@ -212,7 +212,7 @@ class ShopInventoryTypesTest extends TestCase
                 'unit_price' => 100,
                 'line_total' => 100,
             ]],
-        ])->assertSessionHasErrors('account_id');
+        ])->assertSessionHasErrors('account_payments');
 
         $this->assertDatabaseCount('shop_documents', 0);
     }

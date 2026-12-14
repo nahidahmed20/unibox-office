@@ -5,6 +5,7 @@ import Swal from 'sweetalert2';
 import Select from '@/Components/PortalSelect';
 import axios from 'axios';
 import AccountAllocationFields from '@/Components/AccountAllocationFields';
+import DefaultAccountField from '@/Components/DefaultAccountField';
 
 // 🟢 Custom Straight Taka Component
 const Taka = ({ className = "text-[14px]" }) => (
@@ -32,6 +33,7 @@ export default function Edit({ expense, projects = [], categories = [], accounts
         account_payments: expense.account_payments?.length ? expense.account_payments : [{ account_id: expense.account_id || '', amount: expense.payment_amount || expense.paid_amount || '', bank_charge: expense.bank_charge || 0 }],
         return_account_id: '',
         advance_user_id: expense.advance_user_id || '',
+        staff_advance_amount: Number(expense.account_id) && Number(expense.advance_amount || 0) > 0 ? expense.advance_amount : '',
         title: expense.title || '',
         vendor_id: expense.vendor_id || '',
         payee_name: expense.payee_name || '',
@@ -75,7 +77,10 @@ export default function Edit({ expense, projects = [], categories = [], accounts
     const actualExpensePaid = Math.min(paid, bill);
     const walletLimit = data.vendor_advance_mode === 'manual' ? Number(data.vendor_advance_amount || 0) : vendorWallet;
     const walletDeduction = data.pay_type === 'wallet' ? Math.min(actualExpensePaid, walletLimit, vendorWallet) : 0;
-    const cashDeduction = data.pay_type === 'wallet' ? Math.max(actualExpensePaid - walletDeduction, 0) : paid;
+    const staffAdvancePaid = data.pay_type === 'account' ? Math.min(Number(data.staff_advance_amount || 0), actualExpensePaid) : 0;
+    const cashDeduction = data.pay_type === 'wallet'
+        ? Math.max(actualExpensePaid - walletDeduction, 0)
+        : (data.pay_type === 'account' ? Math.max(paid - staffAdvancePaid, 0) : paid);
     const accountChosen = (data.account_payments || []).some(row => row.account_id && Number(row.amount) > 0);
     const effectivePaid = data.pay_type === 'wallet' ? walletDeduction + (accountChosen ? cashDeduction : 0) : actualExpensePaid;
     const due = Math.max(bill - effectivePaid, 0);
@@ -98,8 +103,6 @@ export default function Edit({ expense, projects = [], categories = [], accounts
         value: v.id,
         label: `${v.name} ${v.company_name ? `(${v.company_name})` : ''} ${Number(v.wallet_balance || 0) > 0 ? `[Wallet: ৳${Number(v.wallet_balance).toLocaleString('en-IN')}]` : ''}`
     })), [vendorList]);
-    const accountOptions = useMemo(() => accounts.map(a => ({ value: a.id, label: `${a.name} (Bal: ৳${Number(a.current_balance).toLocaleString('en-IN')})` })), [accounts]);
-    const returnAccountOptions = useMemo(() => accounts.map(a => ({ value: a.id, label: a.name })), [accounts]);
     const advanceOptions = useMemo(() => advances.map(a => ({ value: a.user_id, label: `${a.user?.name} (Rem: ৳${Number(a.balance).toLocaleString('en-IN')})` })), [advances]);
 
     const selectStyles = {
@@ -554,7 +557,7 @@ export default function Edit({ expense, projects = [], categories = [], accounts
                                                 name="pay_type"
                                                 className="sr-only"
                                                 checked={data.pay_type === 'account'}
-                                                onChange={() => { setData('pay_type', 'account'); setData('advance_user_id', ''); }}
+                                                onChange={() => setData(prev => ({ ...prev, pay_type: 'account', staff_advance_amount: prev.staff_advance_amount || '', advance_user_id: prev.advance_user_id || '' }))}
                                             />
                                             <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${data.pay_type === 'account' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-400 border border-slate-200'}`}>
                                                 <i className="fa-solid fa-building-columns text-[15px]"></i>
@@ -571,7 +574,7 @@ export default function Edit({ expense, projects = [], categories = [], accounts
                                                 name="pay_type"
                                                 className="sr-only"
                                                 checked={data.pay_type === 'advance'}
-                                                onChange={() => { setData('pay_type', 'advance'); setData('bank_charge', 0); setData('account_id', ''); }}
+                                                onChange={() => setData(prev => ({ ...prev, pay_type: 'advance', bank_charge: 0, account_id: '', staff_advance_amount: '' }))}
                                             />
                                             <div className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${data.pay_type === 'advance' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 text-slate-400 border border-slate-200'}`}>
                                                 <i className="fa-solid fa-hand-holding-dollar text-[15px]"></i>
@@ -602,6 +605,7 @@ export default function Edit({ expense, projects = [], categories = [], accounts
                                                             ? [{ ...prev.account_payments[0], amount: accountAmount }]
                                                             : prev.account_payments,
                                                         advance_user_id: '',
+                                                        staff_advance_amount: '',
                                                     }));
                                                 }}
                                             />
@@ -620,6 +624,36 @@ export default function Edit({ expense, projects = [], categories = [], accounts
                                             <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-wider mb-2">
                                                 Select Bank or Cash Box <span className="text-rose-600">*</span>
                                             </label>
+                                            {data.pay_type === 'account' && (
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 mb-3">
+                                                    <div>
+                                                        <label className="block text-xs font-bold text-slate-700 mb-1">Staff member advance</label>
+                                                        <Select
+                                                            options={advanceOptions}
+                                                            value={advanceOptions.find(o => Number(o.value) === Number(data.advance_user_id)) || null}
+                                                            onChange={opt => setData('advance_user_id', opt ? opt.value : '')}
+                                                            placeholder="Select staff (optional)"
+                                                            isClearable
+                                                            styles={selectStyles}
+                                                            menuPortalTarget={selectMenuPortalTarget}
+                                                            menuPosition="fixed"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-xs font-bold text-slate-700 mb-1">Amount from staff advance</label>
+                                                        <input
+                                                            type="number"
+                                                            min="0"
+                                                            max={actualExpensePaid}
+                                                            step="0.01"
+                                                            value={data.staff_advance_amount}
+                                                            onChange={e => setData('staff_advance_amount', e.target.value)}
+                                                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                                                            placeholder="0.00"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            )}
                                             <AccountAllocationFields accounts={accounts} rows={data.account_payments || []} total={cashDeduction} allowCharges onChange={rows => setData(prev => ({ ...prev, account_payments: rows, account_id: rows[0]?.account_id || '', bank_charge: rows.reduce((sum, row) => sum + (Number(row.bank_charge) || 0), 0) }))} />
                                             {errors.account_id && <p className="text-rose-600 text-xs mt-1.5 font-bold">{errors.account_id}</p>}
                                             {errors.account_payments && <p className="text-rose-600 text-xs mt-1.5 font-bold">{errors.account_payments}</p>}
@@ -799,16 +833,7 @@ export default function Edit({ expense, projects = [], categories = [], accounts
                                                         <label className="block text-[11px] font-black uppercase text-slate-300 mb-1.5">
                                                             Return Cash Box <span className="text-rose-400">*</span>
                                                         </label>
-                                                        <Select
-                                                            options={returnAccountOptions}
-                                                            value={returnAccountOptions.find(o => o.value === data.return_account_id) || null}
-                                                            onChange={opt => setData('return_account_id', opt ? opt.value : '')}
-                                                            placeholder="Select Return Cash Box..."
-                                                            isClearable
-                                                            styles={darkSelectStyles}
-                                                            menuPortalTarget={selectMenuPortalTarget}
-                                                            menuPosition="fixed"
-                                                        />
+                                                        <DefaultAccountField accounts={accounts} value={data.return_account_id} onChange={value => setData('return_account_id', value)} error={errors.return_account_id} />
                                                     </div>
                                                 )}
                                             </div>

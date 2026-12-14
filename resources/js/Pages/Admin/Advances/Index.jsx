@@ -6,6 +6,7 @@ import TableExportButtons from '@/Components/TableExportButtons';
 import CustomSelect from '@/Components/CustomSelect';
 import SearchableSelect from '@/Components/SearchableSelect';
 import AccountAllocationFields from '@/Components/AccountAllocationFields';
+import DefaultAccountField from '@/Components/DefaultAccountField';
 
 // Custom Taka Component
 const Taka = ({ className = "text-[14px]" }) => (
@@ -115,7 +116,7 @@ export default function Index({ advances = [], filters = {}, accounts = [], empl
     const openReturnModal = (adv) => {
         setSelectedAdvance(adv); returnReset(); clearReturnErrors();
         const due = parseFloat(adv.amount) - parseFloat(adv.settled_amount || 0) - parseFloat(adv.returned_amount || 0);
-        setReturnData({ return_amount: due > 0 ? due : '', return_account_id: adv.account_id || '' });
+        setReturnData({ return_amount: due > 0 ? due : '', return_account_id: '' });
         setShowReturnModal(true);
     };
 
@@ -658,15 +659,11 @@ export default function Index({ advances = [], filters = {}, accounts = [], empl
                                 <div className="bg-white p-5 sm:p-7 rounded-[1.25rem] border border-slate-200 shadow-sm space-y-6 relative z-[60]">
                                     <div className="relative z-[60]">
                                         <label className="block text-[11.5px] font-black text-slate-600 uppercase tracking-widest mb-2.5">Deposit To Account <span className="text-red-500">*</span></label>
-                                        <SearchableSelect
-                                            options={accounts}
+                                        <DefaultAccountField
+                                            accounts={accounts}
                                             value={returnData.return_account_id}
-                                            onChange={(val) => setReturnData("return_account_id", val)}
-                                            placeholder="-- Click to search account --"
-                                            getLabel={(a) => `${a.name} (Bal: ৳${Number(a.current_balance).toLocaleString('en-IN')})`}
-                                            getValue={(a) => a.id}
+                                            onChange={(value) => setReturnData('return_account_id', value)}
                                             error={returnErrors.return_account_id}
-                                            isClearable
                                         />
                                         {returnErrors.return_account_id && <p className="text-red-500 text-[11.5px] mt-1.5 font-bold">{returnErrors.return_account_id}</p>}
                                     </div>

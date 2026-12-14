@@ -7,9 +7,12 @@ import { createRoot } from 'react-dom/client';
 import '../css/AdminTable.css';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const exactTitlePrefix = 'exact:';
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: (title) => title.startsWith(exactTitlePrefix)
+        ? title.slice(exactTitlePrefix.length)
+        : `${title} - ${appName}`,
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.jsx`,

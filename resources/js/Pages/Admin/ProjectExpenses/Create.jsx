@@ -5,6 +5,7 @@ import Swal from 'sweetalert2';
 import Select from '@/Components/PortalSelect';
 import axios from 'axios';
 import AccountAllocationFields from '@/Components/AccountAllocationFields';
+import DefaultAccountField from '@/Components/DefaultAccountField';
 
 // 🟢 Custom Straight Taka Component
 const Taka = ({ className = "text-[14px]" }) => (
@@ -88,8 +89,6 @@ export default function Create({ projects = [], categories = [], accounts = [], 
 
     const categoryOptions = useMemo(() => categories.map(c => ({ value: c.id, label: c.name })), [categories]);
     const vendorOptions = useMemo(() => vendorList.map(v => ({ value: v.id, label: `${v.name} ${v.company_name ? `(${v.company_name})` : ''} ${Number(v.wallet_balance || 0) > 0 ? `[Wallet: ৳${Number(v.wallet_balance).toLocaleString('en-IN')}]` : ''}` })), [vendorList]);
-    const accountOptions = useMemo(() => accounts.map(a => ({ value: a.id, label: `${a.name} (Bal: ৳${Number(a.current_balance).toLocaleString('en-IN')})` })), [accounts]);
-    const returnAccountOptions = useMemo(() => accounts.map(a => ({ value: a.id, label: a.name })), [accounts]);
     const advanceOptions = useMemo(() => advances.map(a => ({ value: a.user_id, label: `${a.user?.name} (Rem: ৳${Number(a.balance).toLocaleString('en-IN')})` })), [advances]);
 
     const selectStyles = {
@@ -780,16 +779,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                                         <label className="block text-[11px] font-black uppercase text-slate-300 mb-1.5">
                                                             Return Cash Box <span className="text-rose-400">*</span>
                                                         </label>
-                                                        <Select
-                                                            options={returnAccountOptions}
-                                                            value={returnAccountOptions.find(o => o.value === data.return_account_id) || null}
-                                                            onChange={opt => setData('return_account_id', opt ? opt.value : '')}
-                                                            placeholder="Select Return Cash Box..."
-                                                            isClearable
-                                                            styles={darkSelectStyles}
-                                                            menuPortalTarget={selectMenuPortalTarget}
-                                                            menuPosition="fixed"
-                                                        />
+                                                        <DefaultAccountField accounts={accounts} value={data.return_account_id} onChange={value => setData('return_account_id', value)} error={errors.return_account_id} />
                                                     </div>
                                                 )}
                                             </div>

@@ -61,19 +61,28 @@ class DashboardController extends Controller
         $actualInvestmentBalance = Investment::withSum('payments as returned_principal', 'principal_amount')
             ->get()
             ->sum(fn($investment) => max((float) $investment->amount - (float) ($investment->returned_principal ?? 0), 0));
-        $loanBorrowedQuery = Loan::query();
-        $loanRepaymentQuery = LoanPayment::query();
+        $loanBorrowedQuery = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'borrowed'));
+        $loanRepaymentQuery = LoanPayment::whereHas('loan.lender', fn ($query) => $query->where('direction', 'borrowed'));
+        $loanLentQuery = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'lent'));
         if ($request->filled('start_date')) {
             $loanBorrowedQuery->whereDate('date', '>=', $request->start_date);
             $loanRepaymentQuery->whereDate('payment_date', '>=', $request->start_date);
+            $loanLentQuery->whereDate('date', '>=', $request->start_date);
         }
         if ($request->filled('end_date')) {
             $loanBorrowedQuery->whereDate('date', '<=', $request->end_date);
             $loanRepaymentQuery->whereDate('payment_date', '<=', $request->end_date);
+            $loanLentQuery->whereDate('date', '<=', $request->end_date);
         }
         $totalLoansBorrowed = (float) $loanBorrowedQuery->sum('amount');
         $totalLoanPrincipalReturned = (float) $loanRepaymentQuery->sum('principal_amount');
-        $totalLoanDue = Loan::withSum('payments as principal_returned', 'principal_amount')
+        $totalLoansLent = (float) $loanLentQuery->sum('amount');
+        $totalLoanDue = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'borrowed'))
+            ->withSum('payments as principal_returned', 'principal_amount')
+            ->get()
+            ->sum(fn (Loan $loan) => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0));
+        $totalLoanReceivable = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'lent'))
+            ->withSum('payments as principal_returned', 'principal_amount')
             ->get()
             ->sum(fn (Loan $loan) => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0));
 
@@ -81,7 +90,7 @@ class DashboardController extends Controller
 
         // 3. Receivables & Market Payables (Vendors and Market Liabilities)
         // Keep gross invoice receivables here; unused client advances are already a separate payable.
-        $totalReceivables = $totalClientDue + $employeeAdvance + $vendorAdvance + $shopAll['sales_due'];
+        $totalReceivables = $totalClientDue + $employeeAdvance + $vendorAdvance + $shopAll['sales_due'] + $totalLoanReceivable;
         $totalPayables = $vendorDue + $clientAdvance + $unpaidSalaries + $totalLoanDue;
 
         // 4. Monthly Operational Data
@@ -167,8 +176,10 @@ class DashboardController extends Controller
             'shopProfit' => $shopMonth['net_profit'],
             'totalInvestment' => $actualInvestmentBalance,
             'totalLoansBorrowed' => $totalLoansBorrowed,
+            'totalLoansLent' => $totalLoansLent,
             'totalLoanPrincipalReturned' => $totalLoanPrincipalReturned,
             'totalLoanDue' => $totalLoanDue,
+            'totalLoanReceivable' => $totalLoanReceivable,
 
             'vendorPaid' => $vendorPaid,
             'vendorDue' => $vendorDue,

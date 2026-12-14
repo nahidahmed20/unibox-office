@@ -56,13 +56,23 @@ class AccountAllocationService
     public function fromRequest(array $data, float $expectedAmount, bool $allowCharges = false): array
     {
         if (isset($data['account_payments']) && is_array($data['account_payments'])) {
+            $hasCompleteAllocation = collect($data['account_payments'])->contains(fn ($row) =>
+                is_array($row)
+                && !empty($row['account_id'])
+                && is_numeric($row['amount'] ?? null)
+                && (float) $row['amount'] > 0
+            );
+            if (!$hasCompleteAllocation && count($data['account_payments']) <= 1 && !empty($data['account_id'])) {
+                return $this->normalize([[
+                    'account_id' => $data['account_id'],
+                    'amount' => $expectedAmount,
+                    'bank_charge' => $data['bank_charge'] ?? 0,
+                ]], $expectedAmount, $allowCharges);
+            }
             return $this->normalize($data['account_payments'], $expectedAmount, $allowCharges);
         }
-        if (empty($data['account_id'])) {
-            throw ValidationException::withMessages(['account_id' => 'Select an account or add account allocations.']);
-        }
         return $this->normalize([[
-            'account_id' => $data['account_id'],
+            'account_id' => $data['account_id'] ?? null,
             'amount' => $expectedAmount,
             'bank_charge' => $data['bank_charge'] ?? 0,
         ]], $expectedAmount, $allowCharges);

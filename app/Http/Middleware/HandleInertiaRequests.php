@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\DefaultAccountService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,6 +36,12 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $request->user() ? $request->user()->getRoleNames() : [],
                 'permissions' => $request->user() ? $request->user()->getAllPermissions()->pluck('name') : [],
             ],
+            'defaultAccount' => fn () => app(DefaultAccountService::class)->active()?->only([
+                'id',
+                'name',
+                'type',
+                'current_balance',
+            ]),
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'error' => fn () => $request->session()->get('error'),

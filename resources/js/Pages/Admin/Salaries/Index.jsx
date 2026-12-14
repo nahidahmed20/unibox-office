@@ -6,6 +6,7 @@ import Swal from 'sweetalert2';
 import Select from '@/Components/PortalSelect';
 import CustomSelect from '@/Components/CustomSelect';
 import TableExportButtons from '@/Components/TableExportButtons';
+import DefaultAccountField from '@/Components/DefaultAccountField';
 
 const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
@@ -615,13 +616,7 @@ export default function Index({ salaries = { data: [], links: [] }, users = [], 
                                             {data.payments?.map((payment, index) => (
                                                 <div key={index} className="flex flex-col md:flex-row items-center gap-3 bg-gray-50 p-4 rounded-xl border border-gray-200">
                                                     <div className="w-full md:flex-1">
-                                                        <Select
-                                                            options={accounts.map(a => ({ value: a.id, label: `${a.name} (৳ ${Number(a.current_balance).toLocaleString('en-IN')})` }))}
-                                                            value={accounts.map(a => ({ value: a.id, label: `${a.name} (৳ ${Number(a.current_balance).toLocaleString('en-IN')})` })).find(opt => Number(opt.value) === Number(payment.account_id)) || null}
-                                                            onChange={e => handlePaymentChange(index, 'account_id', e ? e.value : "")}
-                                                            placeholder="Select Account" 
-                                                            styles={selectStyles}
-                                                        />
+                                                        <DefaultAccountField accounts={accounts} value={payment.account_id} onChange={value => handlePaymentChange(index, 'account_id', value)} />
                                                     </div>
                                                     <div className="w-full md:w-[150px]">
                                                         <input type="number" step="0.01" value={payment.amount} onChange={e => handlePaymentChange(index, 'amount', e.target.value)} className="w-full rounded-xl border-gray-300 py-[9px] text-[13px] font-bold outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" placeholder="Amount" />
@@ -754,12 +749,7 @@ export default function Index({ salaries = { data: [], links: [] }, users = [], 
                                             <div key={index} className="flex flex-col md:flex-row items-start md:items-center gap-3 bg-gray-50/50 p-4 rounded-xl border border-gray-200 relative z-30">
                                                 <div className="w-full md:flex-1 relative z-40">
                                                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Bank / Account</label>
-                                                    <Select
-                                                        options={accounts.map((a) => ({ value: a.id, label: `${a.name} (Bal: ৳ ${Number(a.current_balance).toLocaleString('en-IN')})` }))}
-                                                        value={accounts.map((a) => ({ value: a.id, label: `${a.name} (Bal: ৳ ${Number(a.current_balance).toLocaleString('en-IN')})` })).find((opt) => Number(opt.value) === Number(payment.account_id)) || null}
-                                                        onChange={e => handleInstallmentChange(index, 'account_id', e ? e.value : "")}
-                                                        placeholder="Select Account..." styles={selectStyles}
-                                                    />
+                                                    <DefaultAccountField accounts={accounts} value={payment.account_id} onChange={value => handleInstallmentChange(index, 'account_id', value)} />
                                                 </div>
                                                 <div className="w-full md:w-[160px] shrink-0">
                                                     <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Pay Amount</label>

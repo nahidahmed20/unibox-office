@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Account;
+use App\Models\Client;
+use App\Models\ClientAdvance;
 use App\Models\EmployeeProfile;
 use App\Models\Loan;
 use App\Models\LoanLender;
@@ -33,6 +35,41 @@ class LoanManagementTest extends TestCase
             'name' => 'Main Bank',
             'type' => 'bank',
             'current_balance' => 10000,
+        ]);
+    }
+
+    public function test_borrowed_loan_can_be_converted_to_client_advance_without_changing_account_balance(): void
+    {
+        $client = Client::create(['name' => 'Advance Client', 'company_name' => 'AC Ltd']);
+
+        $this->post(route('admin.loans.store'), [
+            'direction' => 'borrowed',
+            'lender_source' => 'other',
+            'lender_name' => 'External Lender',
+            'amount' => 2500,
+            'date' => '2026-12-01',
+            'purpose' => 'Client advance receipt',
+            'account_payments' => [['account_id' => $this->account->id, 'amount' => 2500]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $loan = Loan::with('lender')->firstOrFail();
+        $this->assertEquals(12500, $this->account->fresh()->current_balance);
+
+        $this->post(route('admin.loans.convert-client-advance', $loan), [
+            'client_id' => $client->id,
+            'note' => 'Converted from loan',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $advance = ClientAdvance::firstOrFail();
+        $this->assertEquals($client->id, $advance->client_id);
+        $this->assertEquals(2500, $advance->amount);
+        $this->assertEquals(12500, $this->account->fresh()->current_balance);
+        $this->assertDatabaseMissing('loans', ['id' => $loan->id]);
+        $this->assertDatabaseHas('transactions', [
+            'transactionable_type' => ClientAdvance::class,
+            'transactionable_id' => $advance->id,
+            'type' => 'credit',
+            'amount' => 2500,
         ]);
     }
 
@@ -182,6 +219,85 @@ class LoanManagementTest extends TestCase
 
         $this->assertDatabaseCount('loan_payments', 0);
         $this->assertEquals(11000, $this->account->fresh()->current_balance);
+    }
+
+    public function test_money_lent_is_listed_as_a_receivable_and_repayments_increase_account_balance(): void
+    {
+        $this->post(route('admin.loans.store'), [
+            'direction' => 'lent',
+            'lender_source' => 'other',
+            'lender_name' => 'New Borrower',
+            'lender_phone' => '01800000000',
+            'amount' => 3000,
+            'date' => '2026-12-01',
+            'purpose' => 'Short-term support',
+            'account_payments' => [['account_id' => $this->account->id, 'amount' => 3000]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $loan = Loan::with('lender')->firstOrFail();
+        $this->assertSame('lent', $loan->lender->direction);
+        $this->assertSame('New Borrower', $loan->lender->name);
+        $this->assertEquals(7000, $this->account->fresh()->current_balance);
+        $this->assertDatabaseHas('transactions', [
+            'transactionable_type' => Loan::class,
+            'transactionable_id' => $loan->id,
+            'type' => 'debit',
+            'amount' => 3000,
+        ]);
+        $this->get(route('admin.loans.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('loans.data.0.direction', 'lent')
+            ->where('loans.data.0.name', 'New Borrower')
+            ->where('totalLent', 3000)
+            ->where('totalReceivable', 3000)
+            ->etc());
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('stats.totalLoanDue', 0)
+            ->where('stats.totalLoanReceivable', 3000)
+            ->etc());
+        $this->get(route('admin.reports.master'))->assertInertia(fn (Assert $page) => $page
+            ->has('loanPositions', 0)
+            ->where('loanReceivables.0.balance', 3000)
+            ->where('loansLentInPeriod', 3000)
+            ->etc());
+        $this->get(route('admin.reports.financial'))->assertInertia(fn (Assert $page) => $page
+            ->where('summary.loan_borrowed', 0)
+            ->where('summary.loan_outstanding', 0)
+            ->where('summary.loan_lent', 3000)
+            ->where('summary.loan_receivable', 3000)
+            ->where('loanActivityDetails.0.activity', 'Lent')
+            ->etc());
+        $this->get(route('admin.reports.position'))->assertInertia(fn (Assert $page) => $page
+            ->where('summary.loan_balance', 0)
+            ->where('summary.loan_receivable', 3000)
+            ->has('activeLentLoans', 1)
+            ->etc());
+        $this->get(route('admin.account.transactions', ['source_type' => 'loan_given']))->assertInertia(fn (Assert $page) => $page
+            ->has('transactions.data', 1)
+            ->where('transactions.data.0.source_type', 'loan_given')
+            ->etc());
+
+        $this->post(route('admin.loans.repay', $loan), [
+            'principal_amount' => 500,
+            'interest_amount' => 25,
+            'payment_date' => '2026-12-05',
+            'account_payments' => [['account_id' => $this->account->id, 'amount' => 525]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertEquals(7525, $this->account->fresh()->current_balance);
+        $this->assertDatabaseHas('transactions', [
+            'transactionable_type' => LoanPayment::class,
+            'type' => 'credit',
+            'amount' => 525,
+        ]);
+        $this->get(route('admin.account.transactions', ['source_type' => 'loan_collection']))->assertInertia(fn (Assert $page) => $page
+            ->has('transactions.data', 1)
+            ->where('transactions.data.0.source_type', 'loan_collection')
+            ->etc());
+        $this->get(route('admin.loans.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('loans.data.0.due_amount', 2500)
+            ->where('totalReceivable', 2500)
+            ->where('totalInterestReceived', 25)
+            ->etc());
     }
 
     public function test_inactive_staff_cannot_be_selected_as_a_lender(): void

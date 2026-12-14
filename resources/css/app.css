@@ -4,6 +4,22 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  .fa-solid,
+  .fa-regular,
+  .fa-brands,
+  .fa,
+  .fas,
+  .far,
+  .fab {
+    width: 1.25em;
+    flex: 0 0 auto;
+    line-height: 1;
+    text-align: center;
+    vertical-align: middle;
+  }
+}
+
 body {
   font-family: 'Jost', sans-serif;
   overflow-x: hidden;

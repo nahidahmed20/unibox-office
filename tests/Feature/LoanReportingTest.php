@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Account;
-use App\Models\Loan;
-use App\Models\User;
+use App\Models\{Account, Client, ClientAdvance, Invoice, InvoicePayment, Loan, User};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
@@ -147,5 +145,41 @@ class LoanReportingTest extends TestCase
                 ->where('summary.loan_received', 1000)
                 ->where('summary.loan_repaid', 210)
                 ->etc());
+    }
+
+    public function test_master_summary_does_not_net_unused_client_advance_against_invoice_due(): void
+    {
+        $client = Client::create(['name' => 'Advance Summary Client', 'company_name' => 'Summary Co']);
+        $invoice = Invoice::create([
+            'client_id' => $client->id,
+            'invoice_number' => 'INV-SUMMARY-ADV',
+            'invoice_date' => '2026-11-29',
+            'due_date' => '2026-12-29',
+            'sub_total' => 1000,
+            'grand_total' => 1000,
+            'advance_used' => 0,
+            'status' => 'partially_paid',
+        ]);
+        ClientAdvance::create([
+            'client_id' => $client->id,
+            'account_id' => $this->account->id,
+            'amount' => 500,
+            'used_amount' => 300,
+            'date' => '2026-11-01',
+        ]);
+        InvoicePayment::create([
+            'invoice_id' => $invoice->id,
+            'account_id' => null,
+            'method' => 'Client Advance',
+            'amount' => 300,
+            'payment_date' => '2026-11-29',
+        ]);
+
+        $this->get(route('admin.reports.master'))->assertInertia(fn (Assert $page) => $page
+            ->where('clientDues.0.due', 700)
+            ->where('clientDues.0.advance_balance', 200)
+            ->where('clientDues.0.actual_receivable', 500)
+            ->where('clientAdvances.0.balance', 200)
+            ->etc());
     }
 }

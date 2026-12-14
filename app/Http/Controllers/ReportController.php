@@ -53,13 +53,24 @@ class ReportController extends Controller
                 'returned' => (float) ($inv->returned_principal ?? 0),
                 'balance' => max((float) $inv->amount - (float) ($inv->returned_principal ?? 0), 0),
             ])->filter(fn ($row) => $row['balance'] > 0)->values();
-        $activeLoans = Loan::with('lender:id,name')
+        $activeLoans = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'borrowed'))
+            ->with('lender:id,name,direction')
             ->withSum('payments as returned_principal', 'principal_amount')
             ->get()
             ->map(fn (Loan $loan) => [
                 'name' => $loan->lender?->name ?? 'Unknown Lender',
                 'borrowed' => (float) $loan->amount,
                 'returned' => (float) ($loan->returned_principal ?? 0),
+                'balance' => max((float) $loan->amount - (float) ($loan->returned_principal ?? 0), 0),
+            ])->filter(fn ($row) => $row['balance'] > 0)->values();
+        $activeLentLoans = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'lent'))
+            ->with('lender:id,name,direction')
+            ->withSum('payments as returned_principal', 'principal_amount')
+            ->get()
+            ->map(fn (Loan $loan) => [
+                'name' => $loan->lender?->name ?? 'Unknown Borrower',
+                'lent' => (float) $loan->amount,
+                'received' => (float) ($loan->returned_principal ?? 0),
                 'balance' => max((float) $loan->amount - (float) ($loan->returned_principal ?? 0), 0),
             ])->filter(fn ($row) => $row['balance'] > 0)->values();
 
@@ -143,9 +154,12 @@ class ReportController extends Controller
             'investment_gross' => $investmentGross,
             'investment_returned' => $investmentReturned,
             'investment_balance' => max($investmentGross - $investmentReturned, 0),
-            'loan_borrowed' => (float) Loan::sum('amount'),
-            'loan_returned' => (float) LoanPayment::sum('principal_amount'),
+            'loan_borrowed' => (float) Loan::whereHas('lender', fn ($query) => $query->where('direction', 'borrowed'))->sum('amount'),
+            'loan_returned' => (float) LoanPayment::whereHas('loan.lender', fn ($query) => $query->where('direction', 'borrowed'))->sum('principal_amount'),
             'loan_balance' => (float) $activeLoans->sum('balance'),
+            'loan_lent' => (float) Loan::whereHas('lender', fn ($query) => $query->where('direction', 'lent'))->sum('amount'),
+            'loan_received' => (float) LoanPayment::whereHas('loan.lender', fn ($query) => $query->where('direction', 'lent'))->sum('principal_amount'),
+            'loan_receivable' => (float) $activeLentLoans->sum('balance'),
             'account_balance' => $accounts->sum('balance'),
             'client_advance' => $clientAdvances->sum('balance'),
             'vendor_advance' => $vendorPositions->sum('advance'),
@@ -184,7 +198,7 @@ class ReportController extends Controller
 
         return Inertia::render('Admin/Reports/FinancialPosition', compact(
             'summary', 'accounts', 'clientAdvances', 'vendorPositions', 'clientDues', 'staffAdvances', 'alerts',
-            'unpaidSalariesDetails', 'activeInvestments', 'activeLoans', 'assetsList', 'shopProducts'
+            'unpaidSalariesDetails', 'activeInvestments', 'activeLoans', 'activeLentLoans', 'assetsList', 'shopProducts'
         ));
     }
 
@@ -199,7 +213,7 @@ class ReportController extends Controller
             ->select('id', 'name', 'current_balance')
             ->orderBy('name')->get();
 
-        // 2. Receivables from Clients (Client Net Dues)
+        // 2. Receivables from Clients
         $clientDues = Client::query()->select('clients.id', 'clients.name', 'clients.company_name')
             ->addSelect([
                 'invoiced' => DB::table('invoices')->whereColumn('client_id', 'clients.id')->whereNull('deleted_at')->selectRaw('COALESCE(SUM(grand_total),0)'),
@@ -208,15 +222,15 @@ class ReportController extends Controller
                 'advance' => DB::table('client_advances')->whereColumn('client_id', 'clients.id')->selectRaw('COALESCE(SUM(amount - used_amount),0)'),
             ])->get()->map(function ($client) {
                 $invDue = max((float) $client->invoiced - (float) $client->paid - (float) $client->legacy_advance, 0);
-                $advance = (float) $client->advance;
-                $netDue = max($invDue - $advance, 0);
+                $actualReceivable = max($invDue - (float) $client->advance, 0);
                 return [
                     'id' => $client->id,
                     'name' => $client->name,
                     'company_name' => $client->company_name,
                     'invoice_due' => $invDue,
-                    'advance' => $advance,
-                    'due' => $netDue,
+                    'due' => $invDue,
+                    'advance_balance' => (float) $client->advance,
+                    'actual_receivable' => $actualReceivable,
                 ];
             })->filter(fn ($row) => $row['due'] > 0)->values();
 
@@ -257,7 +271,8 @@ class ReportController extends Controller
                 'balance' => $balance,
             ];
         })->filter(fn ($row) => $row['balance'] > 0)->values();
-        $loanPositions = Loan::with('lender:id,name')
+        $loanPositions = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'borrowed'))
+            ->with('lender:id,name,direction')
             ->withSum('payments as principal_returned', 'principal_amount')
             ->get()
             ->map(fn (Loan $loan) => [
@@ -265,6 +280,17 @@ class ReportController extends Controller
                 'name' => $loan->lender?->name ?? 'Unknown Lender',
                 'borrowed' => (float) $loan->amount,
                 'returned' => (float) ($loan->principal_returned ?? 0),
+                'balance' => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0),
+            ])->filter(fn ($row) => $row['balance'] > 0)->values();
+        $loanReceivables = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'lent'))
+            ->with('lender:id,name,direction')
+            ->withSum('payments as principal_returned', 'principal_amount')
+            ->get()
+            ->map(fn (Loan $loan) => [
+                'id' => $loan->id,
+                'name' => $loan->lender?->name ?? 'Unknown Borrower',
+                'lent' => (float) $loan->amount,
+                'received' => (float) ($loan->principal_returned ?? 0),
                 'balance' => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0),
             ])->filter(fn ($row) => $row['balance'] > 0)->values();
 
@@ -275,10 +301,24 @@ class ReportController extends Controller
             return $query;
         };
 
-        $loansBorrowedInPeriod = DB::table('loans');
+        $loansBorrowedInPeriod = DB::table('loans')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'borrowed');
         $dateFilter($loansBorrowedInPeriod, 'date');
-        $loanRepaymentsInPeriod = DB::table('loan_payments');
+        $loanRepaymentsInPeriod = DB::table('loan_payments')
+            ->join('loans', 'loan_payments.loan_id', '=', 'loans.id')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'borrowed');
         $dateFilter($loanRepaymentsInPeriod, 'payment_date');
+        $loansLentInPeriod = DB::table('loans')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'lent');
+        $dateFilter($loansLentInPeriod, 'date');
+        $loanReceiptsInPeriod = DB::table('loan_payments')
+            ->join('loans', 'loan_payments.loan_id', '=', 'loans.id')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'lent');
+        $dateFilter($loanReceiptsInPeriod, 'payment_date');
 
         // 7. Total Project Expenses
         $projectExpenseQuery = DB::table('project_expenses');
@@ -310,6 +350,8 @@ class ReportController extends Controller
 
         $payrollTotal = $salaryQuery->sum('net_pay');
 
+        $projectProfitLossData = $this->buildProjectProfitLossData($request);
+
         return Inertia::render('Admin/Reports/MasterSummary', [
             'filters' => $request->only('start_date', 'end_date'),
             'accounts' => $accounts,
@@ -319,9 +361,13 @@ class ReportController extends Controller
             'vendorAdvances' => $vendorAdvances,
             'staffAdvances' => $staffAdvances,
             'loanPositions' => $loanPositions,
+            'loanReceivables' => $loanReceivables,
             'loansBorrowedInPeriod' => (float) $loansBorrowedInPeriod->sum('amount'),
             'loanPrincipalReturnedInPeriod' => (float) $loanRepaymentsInPeriod->sum('principal_amount'),
             'loanInterestPaidInPeriod' => (float) $loanRepaymentsInPeriod->sum('interest_amount'),
+            'loansLentInPeriod' => (float) $loansLentInPeriod->sum('amount'),
+            'loanPrincipalReceivedInPeriod' => (float) $loanReceiptsInPeriod->sum('principal_amount'),
+            'loanInterestReceivedInPeriod' => (float) $loanReceiptsInPeriod->sum('interest_amount'),
             'projectExpensesTotal' => $projectExpensesTotal,
             'projectValueTotal' => $projectValueTotal,
             'projectDiscountTotal' => $projectDiscountTotal,
@@ -329,6 +375,8 @@ class ReportController extends Controller
             'sampleExpensesTotal' => $sampleExpensesTotal,
             'payrollTotal' => $payrollTotal,
             'shopSummary' => $shopSummary,
+            'projectProfitLoss' => $projectProfitLossData['projects'],
+            'projectProfitLossSummary' => $projectProfitLossData['summary'],
         ]);
     }
 
@@ -514,16 +562,34 @@ class ReportController extends Controller
         $totalCashIn = (float) $cashInQuery->sum('amount');
         $totalCashOut = (float) $cashOutQuery->value('total');
 
-        $loanBorrowedQuery = DB::table('loans');
-        $applyPeriod($loanBorrowedQuery, 'date');
-        $loanPaymentQuery = DB::table('loan_payments');
-        $applyPeriod($loanPaymentQuery, 'payment_date');
+        $loanBorrowedQuery = DB::table('loans')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'borrowed');
+        $applyPeriod($loanBorrowedQuery, 'loans.date');
+        $loanPaymentQuery = DB::table('loan_payments')
+            ->join('loans', 'loan_payments.loan_id', '=', 'loans.id')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'borrowed');
+        $applyPeriod($loanPaymentQuery, 'loan_payments.payment_date');
+        $loanLentQuery = DB::table('loans')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'lent');
+        $applyPeriod($loanLentQuery, 'loans.date');
+        $loanReceiptQuery = DB::table('loan_payments')
+            ->join('loans', 'loan_payments.loan_id', '=', 'loans.id')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'lent');
+        $applyPeriod($loanReceiptQuery, 'loan_payments.payment_date');
         $totalLoanBorrowed = (float) (clone $loanBorrowedQuery)->sum('amount');
         $totalLoanPrincipalReturned = (float) (clone $loanPaymentQuery)->sum('principal_amount');
         $totalLoanInterestPaid = (float) (clone $loanPaymentQuery)->sum('interest_amount');
+        $totalLoanLent = (float) (clone $loanLentQuery)->sum('loans.amount');
+        $totalLoanPrincipalReceived = (float) (clone $loanReceiptQuery)->sum('loan_payments.principal_amount');
+        $totalLoanInterestReceived = (float) (clone $loanReceiptQuery)->sum('loan_payments.interest_amount');
 
         $loanBorrowedDetailsQuery = DB::table('loans')
             ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'borrowed')
             ->select('loans.date as date', 'loan_lenders.name as lender', 'loans.purpose as note', 'loans.amount as amount');
         $applyPeriod($loanBorrowedDetailsQuery, 'loans.date');
         $loanBorrowedDetails = $loanBorrowedDetailsQuery->get()->map(fn ($row) => [
@@ -539,6 +605,7 @@ class ReportController extends Controller
         $loanPaymentDetailsQuery = DB::table('loan_payments')
             ->join('loans', 'loan_payments.loan_id', '=', 'loans.id')
             ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'borrowed')
             ->select(
                 'loan_payments.payment_date as date',
                 'loan_lenders.name as lender',
@@ -557,10 +624,51 @@ class ReportController extends Controller
             'amount' => (float) $row->amount,
             'note' => $row->note,
         ]);
-        $loanActivityDetails = $loanBorrowedDetails->concat($loanPaymentDetails)
+        $loanLentDetailsQuery = DB::table('loans')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'lent')
+            ->select('loans.date as date', 'loan_lenders.name as lender', 'loans.purpose as note', 'loans.amount as amount');
+        $applyPeriod($loanLentDetailsQuery, 'loans.date');
+        $loanLentDetails = $loanLentDetailsQuery->get()->map(fn ($row) => [
+            'date' => $row->date,
+            'activity' => 'Lent',
+            'lender' => $row->lender,
+            'principal' => (float) $row->amount,
+            'interest' => 0.0,
+            'amount' => (float) $row->amount,
+            'note' => $row->note,
+        ]);
+        $loanReceiptDetailsQuery = DB::table('loan_payments')
+            ->join('loans', 'loan_payments.loan_id', '=', 'loans.id')
+            ->join('loan_lenders', 'loans.loan_lender_id', '=', 'loan_lenders.id')
+            ->where('loan_lenders.direction', 'lent')
+            ->select(
+                'loan_payments.payment_date as date',
+                'loan_lenders.name as lender',
+                'loan_payments.principal_amount as principal',
+                'loan_payments.interest_amount as interest',
+                'loan_payments.total_amount as amount',
+                'loan_payments.note'
+            );
+        $applyPeriod($loanReceiptDetailsQuery, 'loan_payments.payment_date');
+        $loanReceiptDetails = $loanReceiptDetailsQuery->get()->map(fn ($row) => [
+            'date' => $row->date,
+            'activity' => 'Received',
+            'lender' => $row->lender,
+            'principal' => (float) $row->principal,
+            'interest' => (float) $row->interest,
+            'amount' => (float) $row->amount,
+            'note' => $row->note,
+        ]);
+        $loanActivityDetails = $loanBorrowedDetails->concat($loanPaymentDetails)->concat($loanLentDetails)->concat($loanReceiptDetails)
             ->sortBy(fn ($row) => $row['date'].'-'.$row['activity'])
             ->values();
-        $loanOutstanding = Loan::withSum('payments as principal_returned', 'principal_amount')
+        $loanOutstanding = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'borrowed'))
+            ->withSum('payments as principal_returned', 'principal_amount')
+            ->get()
+            ->sum(fn (Loan $loan) => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0));
+        $loanReceivable = Loan::whereHas('lender', fn ($query) => $query->where('direction', 'lent'))
+            ->withSum('payments as principal_returned', 'principal_amount')
             ->get()
             ->sum(fn (Loan $loan) => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0));
 
@@ -606,7 +714,7 @@ class ReportController extends Controller
         $applyPeriod($accrualSalaryQuery, 'payment_date');
         $accrualSalaryCost = (float) $accrualSalaryQuery->sum('net_pay');
 
-        $netActualProfit = $accrualRevenue - ($accrualProjectCost + $accrualOfficeCost + $accrualSampleCost + $accrualSalaryCost + $totalLoanInterestPaid) + $shopSummary['net_profit'];
+        $netActualProfit = $accrualRevenue - ($accrualProjectCost + $accrualOfficeCost + $accrualSampleCost + $accrualSalaryCost + $totalLoanInterestPaid) + $totalLoanInterestReceived + $shopSummary['net_profit'];
 
         $accountBalance = (float) DB::table('accounts')->where('is_active', true)->sum('current_balance');
         $staffAdvance = max((float) DB::table('advance_balances')->selectRaw('COALESCE(SUM(total_given - total_used - total_returned), 0) balance')->value('balance'), 0);
@@ -628,6 +736,10 @@ class ReportController extends Controller
             'loan_principal_returned' => $totalLoanPrincipalReturned,
             'loan_interest_paid' => $totalLoanInterestPaid,
             'loan_outstanding' => (float) $loanOutstanding,
+            'loan_lent' => $totalLoanLent,
+            'loan_principal_received' => $totalLoanPrincipalReceived,
+            'loan_interest_received' => $totalLoanInterestReceived,
+            'loan_receivable' => (float) $loanReceivable,
             'total_project_paid' => $totalProjectExpensePaid,
             'total_office_expense' => $totalOfficeExpense,
             'total_salary_paid' => $totalSalaryPaid,
@@ -749,6 +861,8 @@ class ReportController extends Controller
             'investment_return' => [InvestmentPayment::class, null],
             'loan_received' => [Loan::class, 'credit'],
             'loan_repayment' => [LoanPayment::class, 'debit'],
+            'loan_given' => [Loan::class, 'debit'],
+            'loan_collection' => [LoanPayment::class, 'credit'],
             'staff_advance' => [Advance::class, null],
             'client_advance' => [ClientAdvance::class, null],
             'manual_adjustment' => [null, null],
@@ -1465,14 +1579,16 @@ class ReportController extends Controller
                         $trx->context_label = 'Investment Return / Profit';
                         break;
                     case 'Loan':
-                        $trx->party_name = $trx->transactionable->lender->name ?? 'Unknown Lender';
-                        $trx->party_type = 'Lender';
-                        $trx->context_label = 'Loan Received';
+                        $isLent = ($trx->transactionable->lender->direction ?? 'borrowed') === 'lent';
+                        $trx->party_name = $trx->transactionable->lender->name ?? ($isLent ? 'Unknown Borrower' : 'Unknown Lender');
+                        $trx->party_type = $isLent ? 'Borrower' : 'Lender';
+                        $trx->context_label = $isLent ? 'Loan Given' : 'Loan Received';
                         break;
                     case 'LoanPayment':
-                        $trx->party_name = $trx->transactionable->loan->lender->name ?? 'Unknown Lender';
-                        $trx->party_type = 'Lender';
-                        $trx->context_label = 'Loan Repayment';
+                        $isLent = ($trx->transactionable->loan->lender->direction ?? 'borrowed') === 'lent';
+                        $trx->party_name = $trx->transactionable->loan->lender->name ?? ($isLent ? 'Unknown Borrower' : 'Unknown Lender');
+                        $trx->party_type = $isLent ? 'Borrower' : 'Lender';
+                        $trx->context_label = $isLent ? 'Loan Collection' : 'Loan Repayment';
                         break;
                     case 'Asset':
                         $trx->party_name = $trx->transactionable->name ?? 'Asset';
@@ -1871,6 +1987,18 @@ class ReportController extends Controller
      */
     public function projectProfitLoss(Request $request)
     {
+        $reportData = $this->buildProjectProfitLossData($request);
+
+        return Inertia::render('Admin/Reports/ProjectProfitLoss', [
+            'projects' => $reportData['projects'],
+            'summary' => $reportData['summary'],
+            'clients' => Client::select('id', 'name', 'company_name')->orderBy('name')->get(),
+            'filters' => $request->only(['search', 'client_id', 'status', 'start_date', 'end_date']),
+        ]);
+    }
+
+    private function buildProjectProfitLossData(Request $request): array
+    {
         $search = $request->input('search');
         $clientId = $request->input('client_id');
         $status = $request->input('status');
@@ -2057,12 +2185,10 @@ class ReportController extends Controller
         $revenueTotal = $summary['total_invoiced'] > 0 ? $summary['total_invoiced'] : $summary['total_budget'];
         $summary['overall_margin'] = $revenueTotal > 0 ? round(($summary['net_profit'] / $revenueTotal) * 100, 1) : 0;
 
-        return Inertia::render('Admin/Reports/ProjectProfitLoss', [
+        return [
             'projects' => $rows,
             'summary' => $summary,
-            'clients' => Client::select('id', 'name', 'company_name')->orderBy('name')->get(),
-            'filters' => $request->only(['search', 'client_id', 'status', 'start_date', 'end_date']),
-        ]);
+        ];
     }
 
     /**

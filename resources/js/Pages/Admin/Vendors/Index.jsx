@@ -7,6 +7,7 @@ import TableExportButtons from '@/Components/TableExportButtons';
 import CustomSelect from '@/Components/CustomSelect';
 import SearchableSelect from '@/Components/SearchableSelect';
 import AccountAllocationFields from '@/Components/AccountAllocationFields';
+import DefaultAccountField from '@/Components/DefaultAccountField';
 
 const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
@@ -104,7 +105,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
             ? []
             : dueBills.filter(bill => Number(bill.id) === Number(initialExpenseId)).map(bill => bill.id);
         const selectedDue = dueBills.filter(bill => selectedIds.includes(bill.id)).reduce((sum, bill) => sum + Number(bill.due_amount || 0), 0);
-        setSelectedVendor(vendor); setSelectedBillIds(selectedIds); payForm.setData({ project_expense_ids: selectedIds, payment_source: 'account', account_id: '', account_payments: [{ account_id: accounts[0]?.id || '', amount: selectedDue || '', bank_charge: '' }], advance_user_id: '', adjustment_amount: '', pay_amount: selectedDue || '', bank_charge: '', date: new Date().toISOString().split('T')[0] }); payForm.clearErrors(); setShowPayModal(true);
+        setSelectedVendor(vendor); setSelectedBillIds(selectedIds); payForm.setData({ project_expense_ids: selectedIds, payment_source: 'account', account_id: '', account_payments: [{ account_id: '', amount: selectedDue || '', bank_charge: '' }], advance_user_id: '', adjustment_amount: '', pay_amount: selectedDue || '', bank_charge: '', date: new Date().toISOString().split('T')[0] }); payForm.clearErrors(); setShowPayModal(true);
     };
 
     useEffect(() => {
@@ -120,8 +121,18 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
         const today = new Date();
         const localDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
         setSelectedVendor(vendor); setWalletAction(action);
-        walletForm.setData({ payment_source: 'account', account_id: '', account_payments: [{ account_id: accounts[0]?.id || '', amount: '', bank_charge: '' }], advance_user_id: '', amount: '', profit_amount: '', description: '', bank_charge: '', date: localDate });
+        walletForm.setData({ payment_source: 'account', account_id: '', account_payments: [{ account_id: '', amount: '', bank_charge: '' }], advance_user_id: '', amount: '', profit_amount: '', description: '', bank_charge: '', date: localDate });
         walletForm.clearErrors(); setShowWalletModal(true);
+    };
+
+    const handleWalletAmountChange = (amount) => {
+        walletForm.setData(prev => {
+            const accountPayments = [...(prev.account_payments || [])];
+            if (walletAction === 'deposit' && prev.payment_source === 'account' && accountPayments.length === 1) {
+                accountPayments[0] = { ...accountPayments[0], amount };
+            }
+            return { ...prev, amount, account_payments: accountPayments };
+        });
     };
 
     const handleUndoAdvance = (vendorId) => {
@@ -1011,13 +1022,10 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                                         amount: rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0).toFixed(2),
                                                         bank_charge: rows.reduce((sum, row) => sum + (Number(row.bank_charge) || 0), 0).toFixed(2),
                                                     }))}
-                                                /> : <SearchableSelect
-                                                    options={accounts}
+                                                /> : <DefaultAccountField
+                                                    accounts={accounts}
                                                     value={walletForm.data.account_id}
-                                                    onChange={(val) => walletForm.setData("account_id", val)}
-                                                    placeholder="-- Choose Account --"
-                                                    getValue={(acc) => acc.id}
-                                                    getLabel={(acc) => `${acc.name} (৳ ${Number(acc.current_balance).toLocaleString('en-IN')})`}
+                                                    onChange={(value) => walletForm.setData('account_id', value)}
                                                     error={walletForm.errors.account_id}
                                                 />}
                                                 {walletForm.errors.account_id && <span className="mt-1 block text-[11px] font-bold text-red-600">{walletForm.errors.account_id}</span>}
@@ -1054,13 +1062,16 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                                     step="0.01"
                                                     min="1"
                                                     value={walletForm.data.amount}
-                                                    onChange={e => walletForm.setData("amount", e.target.value)}
-                                                    readOnly={walletAction === 'deposit' && walletForm.data.payment_source === 'account'}
+                                                    onChange={e => handleWalletAmountChange(e.target.value)}
+                                                    readOnly={walletAction === 'deposit' && walletForm.data.payment_source === 'account' && (walletForm.data.account_payments || []).length > 1}
                                                     placeholder="0.00"
                                                     className={`w-full rounded-xl border pl-10 pr-4 py-3.5 text-[17px] font-black outline-none transition-all shadow-xs ${walletAction === 'deposit' ? 'border-indigo-300 bg-indigo-50/40 focus:bg-white focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 text-indigo-950' : 'border-emerald-300 bg-emerald-50/40 focus:bg-white focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 text-emerald-950'}`}
                                                     required
                                                 />
                                             </div>
+                                            {walletAction === 'deposit' && walletForm.data.payment_source === 'account' && (walletForm.data.account_payments || []).length > 1 && (
+                                                <p className="mt-1.5 text-[11px] font-medium text-slate-500">For split payments, edit the amount in each account allocation above.</p>
+                                            )}
                                         </div>
 
                                         {walletAction === 'deposit' ? (

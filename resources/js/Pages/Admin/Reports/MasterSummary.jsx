@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router } from '@inertiajs/react';
 import TableExportButtons from '@/Components/TableExportButtons';
-import * as XLSX from 'xlsx';
+import XLSX from 'xlsx-js-style';
 import { saveAs } from 'file-saver';
 
 const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
 );
 
-export default function MasterSummary({ filters, accounts, clientDues, vendorDues, clientAdvances, vendorAdvances, staffAdvances, loanPositions = [], loansBorrowedInPeriod = 0, loanPrincipalReturnedInPeriod = 0, loanInterestPaidInPeriod = 0, projectExpensesTotal, projectValueTotal, projectDiscountTotal = 0, officeExpensesTotal, sampleExpensesTotal = 0, payrollTotal, shopSummary = {} }) {
+export default function MasterSummary({ filters, accounts, clientDues, vendorDues, clientAdvances, vendorAdvances, staffAdvances, loanPositions = [], loanReceivables = [], loansBorrowedInPeriod = 0, loanPrincipalReturnedInPeriod = 0, loanInterestPaidInPeriod = 0, loansLentInPeriod = 0, loanPrincipalReceivedInPeriod = 0, loanInterestReceivedInPeriod = 0, projectExpensesTotal, projectValueTotal, projectDiscountTotal = 0, officeExpensesTotal, sampleExpensesTotal = 0, payrollTotal, shopSummary = {}, projectProfitLoss = [], projectProfitLossSummary = {} }) {
     const [startDate, setStartDate] = useState(filters?.start_date || '');
     const [endDate, setEndDate] = useState(filters?.end_date || '');
 
@@ -27,16 +27,19 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
     // Calculate Totals
     const totalAccountBalance = accounts.reduce((sum, a) => sum + Number(a.current_balance), 0);
     const totalClientDues = clientDues.reduce((sum, c) => sum + Number(c.due), 0);
+    const totalClientDueAdvances = clientDues.reduce((sum, c) => sum + Number(c.advance_balance || 0), 0);
+    const totalActualReceivable = clientDues.reduce((sum, c) => sum + Number(c.actual_receivable || 0), 0);
     const totalVendorDues = vendorDues.reduce((sum, v) => sum + Number(v.due), 0);
     const totalClientAdvances = clientAdvances.reduce((sum, c) => sum + Number(c.balance), 0);
     const totalVendorAdvances = vendorAdvances.reduce((sum, v) => sum + Number(v.balance), 0);
     const totalStaffAdvances = staffAdvances.reduce((sum, s) => sum + Number(s.balance), 0);
     const totalLoanDue = loanPositions.reduce((sum, loan) => sum + Number(loan.balance || 0), 0);
+    const totalLoanReceivable = loanReceivables.reduce((sum, loan) => sum + Number(loan.balance || 0), 0);
     const excelHeaders = ['Category', 'Name', 'Company', 'Balance (BDT)'];
     const excelRows = [
         ...accounts.map(row => ['Bank & Cash Balances', row.name, '', Number(row.current_balance || 0)]),
         ['Bank & Cash Balances — TOTAL', '', '', totalAccountBalance],
-        ...clientDues.map(row => ['Client Due (Receivable)', row.name, row.company_name || '', Number(row.due || 0)]),
+        ...clientDues.map(row => ['Client Due (Receivable)', row.name, row.company_name || '', Number(row.due || 0), Number(row.advance_balance || 0), Number(row.actual_receivable || 0)]),
         ['Client Due (Receivable) — TOTAL', '', '', totalClientDues],
         ...vendorDues.map(row => ['Vendor Due (Payable)', row.name, row.company_name || '', Number(row.due || 0)]),
         ['Vendor Due (Payable) — TOTAL', '', '', totalVendorDues],
@@ -48,6 +51,8 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
         ['Vendor Advances Given — TOTAL', '', '', totalVendorAdvances],
         ...loanPositions.map(row => ['Borrowed Loans Outstanding', row.name, '', Number(row.balance || 0)]),
         ['Borrowed Loans Outstanding — TOTAL', '', '', totalLoanDue],
+        ...loanReceivables.map(row => ['Loans Lent (Receivable)', row.name, '', Number(row.balance || 0)]),
+        ['Loans Lent (Receivable) — TOTAL', '', '', totalLoanReceivable],
     ];
 
     excelRows.push(
@@ -68,28 +73,48 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
             { title: 'Client Advances Received', sheet: 'Client Advances', name: 'Client Name' },
             { title: 'Vendor Advances Given', sheet: 'Vendor Advances', name: 'Vendor Name' },
             { title: 'Borrowed Loans Outstanding', sheet: 'Loans Due', name: 'Lender' },
+            { title: 'Loans Lent (Receivable)', sheet: 'Loans Lent', name: 'Borrower' },
         ];
         const workbook = XLSX.utils.book_new();
         sections.forEach(section => {
+            const isClientDue = section.title === 'Client Due (Receivable)';
             const details = excelRows.filter(row => row[0] === section.title);
             const totalRow = excelRows.find(row => row[0].startsWith(`${section.title} `));
             const sheetRows = [
                 [section.title],
                 [],
-                [section.name, 'Company Name', 'Balance (BDT)'],
+                isClientDue
+                    ? ['Client Name', 'Company Name', 'Client Due (BDT)', 'Client Advance (BDT)', 'Actual Receivable (BDT)']
+                    : [section.name, 'Company Name', 'Balance (BDT)'],
                 ...(details.length ? details.map(row => row.slice(1)) : [['No records', '', 0]]),
-                ['TOTAL', '', Number(totalRow?.[3] || 0)],
+                isClientDue
+                    ? ['TOTAL', '', totalClientDues, totalClientDueAdvances, '']
+                    : ['TOTAL', '', Number(totalRow?.[3] || 0)],
             ];
+            if (isClientDue) sheetRows.push(['ACTUAL RECEIVABLE', '', '', '', totalActualReceivable]);
             const worksheet = XLSX.utils.aoa_to_sheet(sheetRows);
             const lastDetailRow = Math.max(3, 2 + details.length);
-            worksheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 2 } }];
-            worksheet['!cols'] = [{ wch: 32 }, { wch: 32 }, { wch: 20 }];
-            worksheet['!autofilter'] = { ref: `A3:C${lastDetailRow}` };
+            const lastColumn = isClientDue ? 'E' : 'C';
+            worksheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: isClientDue ? 4 : 2 } }];
+            worksheet['!cols'] = isClientDue
+                ? [{ wch: 32 }, { wch: 32 }, { wch: 20 }, { wch: 22 }, { wch: 24 }]
+                : [{ wch: 32 }, { wch: 32 }, { wch: 20 }];
+            worksheet['!autofilter'] = { ref: `A3:${lastColumn}${lastDetailRow}` };
             worksheet['!rows'] = [{ hpt: 28 }, { hpt: 9 }, { hpt: 22 }];
             for (let row = 4; row <= sheetRows.length; row += 1) {
-                const amountCell = worksheet[`C${row}`];
-                if (amountCell && typeof amountCell.v === 'number') amountCell.z = '#,##0.00';
+                (isClientDue ? ['C', 'D', 'E'] : ['C']).forEach(column => {
+                    const amountCell = worksheet[`${column}${row}`];
+                    if (amountCell && typeof amountCell.v === 'number') amountCell.z = '#,##0.00';
+                });
             }
+            const summaryRows = [sheetRows.findIndex(row => row[0] === 'TOTAL') + 1];
+            if (isClientDue) summaryRows.push(sheetRows.length);
+            summaryRows.forEach(rowNumber => {
+                (isClientDue ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C']).forEach(column => {
+                    const summaryCell = worksheet[`${column}${rowNumber}`];
+                    if (summaryCell) summaryCell.s = { font: { bold: true } };
+                });
+            });
             XLSX.utils.book_append_sheet(workbook, worksheet, section.sheet);
         });
         const loanRows = [
@@ -104,7 +129,89 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
         ];
         const loansSheet = XLSX.utils.aoa_to_sheet(loanRows);
         loansSheet['!cols'] = [{ wch: 32 }, { wch: 22 }, { wch: 22 }, { wch: 22 }];
+        ['A5', 'B5'].forEach(cell => {
+            if (loansSheet[cell]) loansSheet[cell].s = { font: { bold: true } };
+        });
         XLSX.utils.book_append_sheet(workbook, loansSheet, 'Loan Activity');
+        const lentLoanRows = [
+            ['Lending and collection summary'],
+            ['Lent in selected period', Number(loansLentInPeriod || 0)],
+            ['Principal received in selected period', Number(loanPrincipalReceivedInPeriod || 0)],
+            ['Interest received in selected period', Number(loanInterestReceivedInPeriod || 0)],
+            ['Current outstanding receivables', totalLoanReceivable],
+            [],
+            ['Borrower', 'Amount lent', 'Principal received', 'Balance receivable'],
+            ...(loanReceivables.length ? loanReceivables.map(row => [row.name, Number(row.lent || 0), Number(row.received || 0), Number(row.balance || 0)]) : [['No outstanding receivables', 0, 0, 0]]),
+        ];
+        const lentLoansSheet = XLSX.utils.aoa_to_sheet(lentLoanRows);
+        lentLoansSheet['!cols'] = [{ wch: 32 }, { wch: 22 }, { wch: 22 }, { wch: 22 }];
+        ['A5', 'B5'].forEach(cell => {
+            if (lentLoansSheet[cell]) lentLoansSheet[cell].s = { font: { bold: true } };
+        });
+        XLSX.utils.book_append_sheet(workbook, lentLoansSheet, 'Loans Lent Activity');
+
+        const projectHeaders = ['Project', 'Client', 'Start Date', 'Status', 'Budget (BDT)', 'Gross Bill (BDT)', 'Discount (BDT)', 'Net Bill (BDT)', 'Collected (BDT)', 'Client Due (BDT)', 'Project Expense (BDT)', 'Vendor Due (BDT)', 'Net Profit/Loss (BDT)', 'Margin %'];
+        const projectRows = projectProfitLoss.map(project => [
+            project.title || '—',
+            project.company_name ? `${project.client_name} (${project.company_name})` : project.client_name || '—',
+            project.start_date || '—',
+            project.status || '—',
+            Number(project.budget || 0),
+            Number(project.gross_invoiced || 0),
+            Number(project.discount || 0),
+            Number(project.invoiced || 0),
+            Number(project.collected || 0),
+            Number(project.receivable || 0),
+            Number(project.total_expense || 0),
+            Number(project.due_expense || 0),
+            Number(project.net_profit || 0),
+            Number(project.margin || 0),
+        ]);
+        const projectSummaryRow = [
+            'TOTAL',
+            '',
+            '',
+            '',
+            Number(projectProfitLossSummary.total_budget || 0),
+            Number(projectProfitLossSummary.total_gross_invoiced || 0),
+            Number(projectProfitLossSummary.total_discount || 0),
+            Number(projectProfitLossSummary.total_invoiced || 0),
+            Number(projectProfitLossSummary.total_collected || 0),
+            Number(projectProfitLossSummary.total_receivable || 0),
+            Number(projectProfitLossSummary.total_expense || 0),
+            Number(projectProfitLossSummary.total_expense_due || 0),
+            Number(projectProfitLossSummary.net_profit || 0),
+            Number(projectProfitLossSummary.overall_margin || 0),
+        ];
+        const projectSheetRows = [
+            ['Project-wise Profit & Loss'],
+            [],
+            projectHeaders,
+            ...(projectRows.length ? projectRows : [['No project records', '', '', '', ...Array(10).fill(0)]]),
+            projectSummaryRow,
+        ];
+        const projectSheet = XLSX.utils.aoa_to_sheet(projectSheetRows);
+        projectSheet['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: projectHeaders.length - 1 } }];
+        projectSheet['!cols'] = [
+            { wch: 32 }, { wch: 32 }, { wch: 14 }, { wch: 16 },
+            ...Array(9).fill({ wch: 20 }), { wch: 12 },
+        ];
+        projectSheet['!autofilter'] = { ref: `A3:N${Math.max(4, 3 + projectRows.length)}` };
+        projectSheet['!rows'] = [{ hpt: 28 }, { hpt: 9 }, { hpt: 22 }];
+        for (let row = 4; row <= projectSheetRows.length; row += 1) {
+            for (const column of ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M']) {
+                const amountCell = projectSheet[`${column}${row}`];
+                if (amountCell && typeof amountCell.v === 'number') amountCell.z = '#,##0.00';
+            }
+            const marginCell = projectSheet[`N${row}`];
+            if (marginCell && typeof marginCell.v === 'number') marginCell.z = '0.0"%"';
+        }
+        projectHeaders.forEach((_, index) => {
+            const totalCell = projectSheet[`${XLSX.utils.encode_col(index)}${projectSheetRows.length}`];
+            if (totalCell) totalCell.s = { font: { bold: true } };
+        });
+        XLSX.utils.book_append_sheet(workbook, projectSheet, 'Project P&L');
+
         const fileData = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
         saveAs(new Blob([fileData], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `master_summary_${new Date().toISOString().slice(0, 10)}.xlsx`);
     };
@@ -113,7 +220,7 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
         <AdminLayout>
             <Head title="Master Executive Summary" />
 
-            <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-12 mt-6 px-4 sm:px-6">
+            <div className="flex flex-col gap-6 w-full pb-12 mt-6 px-4 sm:px-6">
                 {/* Header & Filter */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
                     <div>
@@ -180,6 +287,10 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                                     <h3 className="font-black text-gray-800 text-[14px]"><i className="fa-solid fa-arrow-right-to-bracket text-emerald-500 mr-2"></i>Client Due (Receivable)</h3>
                                     <span className="font-black text-emerald-700 text-[16px]"><Taka />{totalClientDues.toLocaleString('en-IN')}</span>
                                 </div>
+                                <div className="flex justify-between items-center px-5 py-2.5 border-b border-emerald-100 bg-emerald-50/50">
+                                    <span className="text-[12px] font-bold text-emerald-800">Actual Receivable (after advance adjustment)</span>
+                                    <span className="text-[14px] font-black text-emerald-800 tabular-nums"><Taka />{totalActualReceivable.toLocaleString('en-IN')}</span>
+                                </div>
                                 <div className="p-2 max-h-[250px] overflow-y-auto">
                                     <table className="w-full text-left text-sm">
                                         <tbody>
@@ -242,7 +353,33 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                                 </div>
                             </div>
 
-                            {/* 5. Staff Advances */}
+                            {/* 5. Loans Lent */}
+                            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+                                <div className="px-5 py-4 border-b border-gray-100 bg-indigo-50 flex justify-between items-center">
+                                    <h3 className="font-black text-gray-800 text-[14px]"><i className="fa-solid fa-hand-holding-dollar text-indigo-600 mr-2"></i>Loans Lent (Receivable)</h3>
+                                    <span className="font-black text-indigo-700 text-[16px]"><Taka />{totalLoanReceivable.toLocaleString('en-IN')}</span>
+                                </div>
+                                <div className="flex flex-wrap justify-between gap-2 border-b border-gray-100 bg-indigo-50/40 px-4 py-2 text-[11px] font-semibold text-gray-600">
+                                    <span>Lent in period: <b className="text-indigo-700"><Taka className="text-[9px]"/>{Number(loansLentInPeriod).toLocaleString('en-IN')}</b></span>
+                                    <span>Principal received: <b className="text-emerald-700"><Taka className="text-[9px]"/>{Number(loanPrincipalReceivedInPeriod).toLocaleString('en-IN')}</b></span>
+                                    <span>Interest received: <b className="text-violet-700"><Taka className="text-[9px]"/>{Number(loanInterestReceivedInPeriod).toLocaleString('en-IN')}</b></span>
+                                </div>
+                                <div className="p-2 max-h-[250px] overflow-y-auto">
+                                    <table className="w-full text-left text-sm">
+                                        <tbody>
+                                            {loanReceivables.map(loan => (
+                                                <tr key={loan.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50">
+                                                    <td className="px-3 py-2.5 font-semibold text-gray-700">{loan.name}</td>
+                                                    <td className="px-3 py-2.5 text-right font-bold text-gray-900 tabular-nums"><Taka className="text-[10px] opacity-50"/>{Number(loan.balance).toLocaleString('en-IN')}</td>
+                                                </tr>
+                                            ))}
+                                            {loanReceivables.length === 0 && <tr><td colSpan="2" className="px-3 py-4 text-center text-gray-400 font-medium">No outstanding lent loans</td></tr>}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            {/* 6. Staff Advances */}
                             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden md:col-span-2">
                                 <div className="px-5 py-4 border-b border-gray-100 bg-blue-50 flex justify-between items-center">
                                     <h3 className="font-black text-gray-800 text-[14px]"><i className="fa-solid fa-user-tie text-blue-500 mr-2"></i>Staff Advances Given</h3>

@@ -6,6 +6,7 @@ import Select from '@/Components/PortalSelect';
 import CustomSelect from '@/Components/CustomSelect';
 import TableExportButtons from '@/Components/TableExportButtons';
 import AccountAllocationFields from '@/Components/AccountAllocationFields';
+import DefaultAccountField from '@/Components/DefaultAccountField';
 
 const COMPANY = {
     name: 'UNIBOX',
@@ -267,12 +268,10 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
         }
 
         const currentAccounts = [...(data.account_payments || [])];
-        const defaultAccountId = currentAccounts[0]?.account_id || accounts[0]?.id || '';
-        
         if (currentAccounts.length === 0) {
-            setData('account_payments', [{ account_id: defaultAccountId, amount: totalAllocated }]);
+            setData('account_payments', [{ account_id: '', amount: totalAllocated }]);
         } else {
-            currentAccounts[0] = { ...currentAccounts[0], account_id: defaultAccountId, amount: totalAllocated };
+            currentAccounts[0] = { ...currentAccounts[0], amount: totalAllocated };
             setData('account_payments', currentAccounts);
         }
     };
@@ -1211,12 +1210,10 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                                     {(data.account_payments || []).map((row, index) => (
                                                         <div key={index} className="flex gap-3">
                                                             <div className="w-[55%] z-20">
-                                                                <Select
-                                                                    options={accountOptions}
-                                                                    value={accountOptions.find(opt => String(opt.value) === String(row.account_id)) || null}
-                                                                    onChange={selected => updateAccountPayment(index, 'account_id', selected ? selected.value : '')}
-                                                                    placeholder="Bank/Cash"
-                                                                    isSearchable {...portal}
+                                                                <DefaultAccountField
+                                                                    accounts={accounts}
+                                                                    value={row.account_id}
+                                                                    onChange={value => updateAccountPayment(index, 'account_id', value)}
                                                                 />
                                                             </div>
                                                             <div className="w-[35%] relative">

@@ -11,7 +11,7 @@ const Taka = ({ className = "text-[14px]" }) => (
 
 export default function Index({ accounts = { data: [], links: [] }, summary = {}, filters = {} }) {
 
-    const { auth } = usePage().props;
+    const { auth, defaultAccount } = usePage().props;
     const isSuperAdmin = auth?.roles?.includes('Super Admin') || auth?.roles?.includes('super-admin');
     const permissions = auth?.permissions || [];
     const hasPermission = (permission) => isSuperAdmin || permissions.includes(permission);
@@ -163,6 +163,20 @@ export default function Index({ accounts = { data: [], links: [] }, summary = {}
                     onError: () => Swal.fire({ icon: "error", title: "Error!", text: "Cannot delete account with existing transactions.", confirmButtonColor: '#3b82f6' })
                 });
             }
+        });
+    };
+
+    const handleSetDefault = (account) => {
+        router.post(route('admin.accounts.set-default', account.id), {}, {
+            preserveScroll: true,
+            onSuccess: () => Swal.fire({
+                icon: 'success',
+                title: 'Default account updated',
+                timer: 1300,
+                showConfirmButton: false,
+                toast: true,
+                position: 'top-end',
+            }),
         });
     };
 
@@ -417,7 +431,14 @@ export default function Index({ accounts = { data: [], links: [] }, summary = {}
                                                         {acc.type === 'mobile_banking' && <i className="fa-solid fa-mobile-screen text-purple-500"></i>}
                                                     </div>
                                                     <div>
-                                                        <div className="font-bold text-slate-800 text-[14.5px]">{acc.name}</div>
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="font-bold text-slate-800 text-[14.5px]">{acc.name}</span>
+                                                            {Number(defaultAccount?.id) === Number(acc.id) && (
+                                                                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-700">
+                                                                    <i className="fa-solid fa-star text-[8px]"></i> Default
+                                                                </span>
+                                                            )}
+                                                        </div>
                                                         {acc.account_number && (
                                                             <div className="text-[12px] font-medium text-slate-500 mt-0.5 flex items-center gap-1.5">
                                                                 A/C: <span className="tracking-wide text-slate-600">{acc.account_number}</span>
@@ -457,6 +478,11 @@ export default function Index({ accounts = { data: [], links: [] }, summary = {}
                                             {isSuperAdmin && (
                                                 <td className="px-6 py-4 text-center no-print">
                                                     <div className="flex items-center justify-center gap-2  transition-opacity duration-200">
+                                                        {hasPermission('view_account') && acc.is_active && Number(defaultAccount?.id) !== Number(acc.id) && (
+                                                            <button onClick={() => handleSetDefault(acc)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-slate-400 transition-all hover:border-amber-200 hover:bg-amber-50 hover:text-amber-600 hover:shadow-sm" title="Set as default account">
+                                                                <i className="fa-regular fa-star text-[14px]"></i>
+                                                            </button>
+                                                        )}
                                                         {hasPermission('view_account') && (
                                                             <button onClick={() => openEditModal(acc)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-transparent hover:border-slate-200 text-slate-400 hover:text-indigo-600 hover:bg-slate-50 transition-all hover:shadow-sm" title="Edit Account">
                                                                 <i className="fa-regular fa-pen-to-square text-[14px]"></i>

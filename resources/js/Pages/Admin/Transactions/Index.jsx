@@ -4,6 +4,7 @@ import { useForm, Head, router, Link, usePage } from '@inertiajs/react';
 import Swal from 'sweetalert2';
 import CustomSelect from '@/Components/CustomSelect';
 import TableExportButtons from '@/Components/TableExportButtons';
+import DefaultAccountField from '@/Components/DefaultAccountField';
 
 const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
@@ -447,6 +448,8 @@ export default function Index({
 
     const inputClass = "w-full rounded-xl border border-slate-300 bg-white py-2.5 px-4 text-[13.5px] font-bold text-slate-900 outline-none transition-shadow focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 shadow-sm";
     const inputClassFilter = "w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-[13.5px] font-bold text-slate-800 outline-none transition hover:border-slate-400 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-600/20 shadow-sm";
+    const selectedFromAccount = accounts.find(account => String(account.id) === String(transferData.from_account_id));
+    const selectedToAccount = accounts.find(account => String(account.id) === String(transferData.to_account_id));
 
     return (
         <AdminLayout>
@@ -1241,119 +1244,189 @@ export default function Index({
 
             {/* --- 🟢 FUND TRANSFER MODAL --- */}
             {showTransferModal && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 md:p-6 overflow-y-auto">
-                    <div className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl flex flex-col max-h-full overflow-hidden animate-[scaleIn_0.2s_ease-out] border border-slate-700/30">
-
-                        <div className="flex items-center justify-between px-8 py-6 border-b border-slate-700 bg-slate-900 shrink-0 relative overflow-hidden">
-                            <div className="absolute right-0 top-0 h-32 w-32 rounded-full bg-white/5 blur-2xl -translate-y-10 translate-x-10 pointer-events-none"></div>
-                            <div>
-                                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/10 text-purple-300 text-[10px] font-black uppercase tracking-widest mb-1.5 border border-white/10 shadow-sm">
-                                    <i className="fa-solid fa-right-left"></i> Bank / Cash
+                <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-sm sm:p-6">
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="transfer-modal-title"
+                        className="my-auto flex max-h-[min(92vh,780px)] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/70 bg-white shadow-2xl shadow-slate-950/30 animate-[scaleIn_0.2s_ease-out]"
+                    >
+                        <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-900 px-5 py-5 sm:px-7 sm:py-6">
+                            <div className="pointer-events-none absolute -right-8 -top-20 h-48 w-48 rounded-full bg-violet-400/20 blur-3xl"></div>
+                            <div className="relative flex items-start justify-between gap-4">
+                                <div className="flex items-center gap-4">
+                                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-violet-200 shadow-inner">
+                                        <i className="fa-solid fa-right-left text-lg"></i>
+                                    </div>
+                                    <div>
+                                        <p className="mb-1 text-[10px] font-black uppercase tracking-[0.18em] text-violet-200">Account movement</p>
+                                        <h3 id="transfer-modal-title" className="text-xl font-black tracking-tight text-white sm:text-2xl">Transfer Funds</h3>
+                                        <p className="mt-1 text-xs font-medium text-slate-300 sm:text-[13px]">Move money between your company accounts.</p>
+                                    </div>
                                 </div>
-                                <h3 className="text-[22px] font-black text-white tracking-tight relative z-10">Transfer Funds</h3>
+                                <button
+                                    type="button"
+                                    aria-label="Close transfer dialog"
+                                    onClick={() => setShowTransferModal(false)}
+                                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-white/60"
+                                >
+                                    <i className="fa-solid fa-xmark text-lg"></i>
+                                </button>
                             </div>
-                            <button onClick={() => setShowTransferModal(false)} className="text-white hover:bg-white/10 h-10 w-10 rounded-full flex items-center justify-center transition-colors bg-white/5 border border-white/10 shadow-sm relative z-10">
-                                <i className="fa-solid fa-xmark text-lg"></i>
-                            </button>
                         </div>
 
-                        <form onSubmit={handleTransferSubmit} className="flex flex-col overflow-hidden h-full">
-                            <div className="p-8 overflow-y-auto custom-table-scroll space-y-6 bg-slate-50">
+                        <form onSubmit={handleTransferSubmit} className="flex min-h-0 flex-1 flex-col">
+                            <div className="custom-table-scroll space-y-5 overflow-y-auto bg-slate-50/80 p-4 sm:space-y-6 sm:p-7">
                                 {transferErrors.error && (
-                                    <div className="flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-[13.5px] font-bold text-red-700 shadow-sm">
-                                        <i className="fa-solid fa-triangle-exclamation mt-0.5 text-lg"></i> {transferErrors.error}
+                                    <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-[13px] font-semibold text-rose-700">
+                                        <i className="fa-solid fa-triangle-exclamation mt-0.5"></i>
+                                        <span>{transferErrors.error}</span>
                                     </div>
                                 )}
 
-                                <div className="bg-white p-6 rounded-2xl border border-slate-300 shadow-md relative">
-                                    <div className="grid grid-cols-1 gap-6">
+                                <section aria-labelledby="transfer-route-heading">
+                                    <div className="mb-3 flex items-end justify-between gap-3">
                                         <div>
-                                            <label className="block text-[12px] font-black text-slate-800 uppercase tracking-widest mb-2">From Account (Source) <span className="text-red-600">*</span></label>
-                                            <div className="relative">
-                                                <CustomSelect
-                                                    value={transferData.from_account_id}
-                                                    onChange={(e) => setTransferData('from_account_id', e.target.value)}
-                                                    className={`${inputClass} appearance-none pr-10 cursor-pointer`}
-                                                    style={{ backgroundImage: 'none' }}
-                                                    required
-                                                >
-                                                    <option value="">Select source account...</option>
-                                                    {accounts.map(a => <option key={a.id} value={a.id}>{a.name} (Bal: ৳{parseFloat(a.current_balance).toLocaleString('en-IN')})</option>)}
-                                                </CustomSelect>
+                                            <h4 id="transfer-route-heading" className="text-sm font-black text-slate-900">Choose accounts</h4>
+                                            <p className="mt-0.5 text-xs font-medium text-slate-500">Select where the funds come from and where they go.</p>
+                                        </div>
+                                        <span className="hidden items-center gap-1.5 rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-indigo-700 sm:inline-flex">
+                                            <i className="fa-solid fa-shield-halved"></i> Internal transfer
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3">
+                                        <div className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm shadow-blue-950/[0.03] sm:p-5">
+                                            <div className="mb-3 flex items-center gap-2.5">
+                                                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><i className="fa-solid fa-arrow-up-from-bracket text-xs"></i></span>
+                                                <div>
+                                                    <p className="text-[10px] font-black uppercase tracking-[0.13em] text-blue-700">From account</p>
+                                                    <p className="text-xs font-medium text-slate-500">Funds will be debited</p>
+                                                </div>
                                             </div>
-                                            {transferErrors.from_account_id && <p className="text-red-600 text-[11px] font-bold mt-1.5">{transferErrors.from_account_id}</p>}
+                                            <CustomSelect
+                                                aria-label="Source account"
+                                                value={transferData.from_account_id}
+                                                onChange={(e) => setTransferData('from_account_id', e.target.value)}
+                                                className={`${inputClass} cursor-pointer appearance-none pr-10`}
+                                                style={{ backgroundImage: 'none' }}
+                                                required
+                                            >
+                                                <option value="">Select source account...</option>
+                                                {accounts.map(a => <option key={a.id} value={a.id}>{a.name} (৳{Number(a.current_balance || 0).toLocaleString('en-IN')})</option>)}
+                                            </CustomSelect>
+                                            {transferErrors.from_account_id && <p className="mt-1.5 text-[11px] font-bold text-rose-600">{transferErrors.from_account_id}</p>}
+                                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                                                <span className="text-[11px] font-semibold text-slate-500">Current balance</span>
+                                                <span className="truncate text-xs font-black text-slate-800">
+                                                    {selectedFromAccount ? <><Taka className="text-[11px]" />{Number(selectedFromAccount.current_balance || 0).toLocaleString('en-IN')}</> : 'Choose an account'}
+                                                </span>
+                                            </div>
                                         </div>
 
-                                        <div className="flex justify-center -my-7 relative z-10 pointer-events-none">
-                                            <div className="bg-purple-100 text-purple-600 h-10 w-10 rounded-full flex items-center justify-center border-4 border-white shadow-sm">
-                                                <i className="fa-solid fa-arrow-down text-[15px]"></i>
-                                            </div>
+                                        <div aria-hidden="true" className="flex justify-center">
+                                            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-violet-100 bg-white text-violet-600 shadow-sm">
+                                                <i className="fa-solid fa-arrow-right rotate-90 text-xs sm:rotate-0"></i>
+                                            </span>
                                         </div>
 
-                                        <div>
-                                            <label className="block text-[12px] font-black text-slate-800 uppercase tracking-widest mb-2">To Account (Destination) <span className="text-red-600">*</span></label>
-                                            <div className="relative">
-                                                <CustomSelect
-                                                    value={transferData.to_account_id}
-                                                    onChange={(e) => setTransferData('to_account_id', e.target.value)}
-                                                    className={`${inputClass} appearance-none pr-10 cursor-pointer`}
-                                                    style={{ backgroundImage: 'none' }}
-                                                    required
-                                                >
-                                                    <option value="">Select destination account...</option>
-                                                    {accounts.map(a => <option key={a.id} value={a.id}>{a.name} (Bal: ৳{parseFloat(a.current_balance).toLocaleString('en-IN')})</option>)}
-                                                </CustomSelect>
+                                        <div className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm shadow-emerald-950/[0.03] sm:p-5">
+                                            <div className="mb-3 flex items-center gap-2.5">
+                                                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600"><i className="fa-solid fa-arrow-down-to-bracket text-xs"></i></span>
+                                                <div>
+                                                    <p className="text-[10px] font-black uppercase tracking-[0.13em] text-emerald-700">To account</p>
+                                                    <p className="text-xs font-medium text-slate-500">Funds will be credited</p>
+                                                </div>
                                             </div>
-                                            {transferErrors.to_account_id && <p className="text-red-600 text-[11px] font-bold mt-1.5">{transferErrors.to_account_id}</p>}
+                                            <CustomSelect
+                                                aria-label="Destination account"
+                                                value={transferData.to_account_id}
+                                                onChange={(e) => setTransferData('to_account_id', e.target.value)}
+                                                className={`${inputClass} cursor-pointer appearance-none pr-10`}
+                                                style={{ backgroundImage: 'none' }}
+                                                required
+                                            >
+                                                <option value="">Select destination account...</option>
+                                                {accounts.map(a => <option key={a.id} value={a.id}>{a.name} (৳{Number(a.current_balance || 0).toLocaleString('en-IN')})</option>)}
+                                            </CustomSelect>
+                                            {transferErrors.to_account_id && <p className="mt-1.5 text-[11px] font-bold text-rose-600">{transferErrors.to_account_id}</p>}
+                                            <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                                                <span className="text-[11px] font-semibold text-slate-500">Current balance</span>
+                                                <span className="truncate text-xs font-black text-slate-800">
+                                                    {selectedToAccount ? <><Taka className="text-[11px]" />{Number(selectedToAccount.current_balance || 0).toLocaleString('en-IN')}</> : 'Choose an account'}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
+                                </section>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-slate-300 shadow-md">
-                                    <div>
-                                        <label className="block text-[12px] font-black text-slate-800 uppercase tracking-widest mb-2">Transfer Amount <span className="text-red-600">*</span></label>
-                                        <div className="relative">
-                                            <Taka className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-[16px]" />
+                                <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-950/[0.03] sm:p-5" aria-labelledby="transfer-details-heading">
+                                    <div className="mb-4">
+                                        <h4 id="transfer-details-heading" className="text-sm font-black text-slate-900">Transfer details</h4>
+                                        <p className="mt-0.5 text-xs font-medium text-slate-500">Enter the amount and transaction date.</p>
+                                    </div>
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+                                        <div>
+                                            <label htmlFor="transfer-amount" className="mb-1.5 block text-xs font-bold text-slate-700">Transfer amount <span className="text-rose-500">*</span></label>
+                                            <div className="relative">
+                                                <Taka className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-[15px]" />
+                                                <input
+                                                    id="transfer-amount"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0.01"
+                                                    value={transferData.amount}
+                                                    onChange={e => setTransferData('amount', e.target.value)}
+                                                    className="w-full rounded-xl border border-slate-300 bg-violet-50/60 py-3 pl-10 pr-4 text-base font-black text-violet-800 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
+                                                    placeholder="0.00"
+                                                    required
+                                                />
+                                            </div>
+                                            {transferErrors.amount && <p className="mt-1.5 text-[11px] font-bold text-rose-600">{transferErrors.amount}</p>}
+                                            <label htmlFor="transfer-bank-charge" className="mb-1.5 mt-4 block text-xs font-bold text-slate-700">Bank charge <span className="font-medium text-slate-400">(optional)</span></label>
                                             <input
-                                                type="number" step="0.01" min="0.01"
-                                                value={transferData.amount}
-                                                onChange={e => setTransferData('amount', e.target.value)}
-                                                className="w-full rounded-xl border border-slate-400 pl-10 pr-4 py-3 text-[16px] font-black text-purple-800 outline-none focus:border-purple-600 focus:ring-2 focus:ring-purple-600/20 shadow-sm transition-all bg-purple-50/50"
-                                                placeholder="0.00" required
+                                                id="transfer-bank-charge"
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={transferData.bank_charge}
+                                                onChange={e => setTransferData('bank_charge', e.target.value)}
+                                                className={inputClass}
                                             />
                                         </div>
-                                        {transferErrors.amount && <p className="text-red-600 text-[11px] font-bold mt-1.5">{transferErrors.amount}</p>}
-                                        <label className="block text-[12.5px] font-bold mt-3 text-slate-700">Bank charge (extra)<input type="number" min="0" step="0.01" value={transferData.bank_charge} onChange={e => setTransferData('bank_charge', e.target.value)} className={`${inputClass} mt-2`} /></label>
+                                        <div>
+                                            <label htmlFor="transfer-date" className="mb-1.5 block text-xs font-bold text-slate-700">Transaction date <span className="text-rose-500">*</span></label>
+                                            <input
+                                                id="transfer-date"
+                                                type="date"
+                                                value={transferData.transaction_date}
+                                                onChange={e => setTransferData('transaction_date', e.target.value)}
+                                                className={`${inputClass} cursor-pointer`}
+                                                required
+                                            />
+                                            <p className="mt-2 text-[11px] leading-relaxed text-slate-500">This date will be used in the account transaction records.</p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label className="block text-[12px] font-black text-slate-800 uppercase tracking-widest mb-2">Date <span className="text-red-600">*</span></label>
-                                        <input
-                                            type="date"
-                                            value={transferData.transaction_date}
-                                            onChange={e => setTransferData('transaction_date', e.target.value)}
-                                            className={`${inputClass} cursor-pointer`}
-                                            required
-                                        />
-                                    </div>
-                                </div>
-                                <div className="bg-white p-6 rounded-2xl border border-slate-300 shadow-md">
-                                    <label className="block text-[12px] font-black text-slate-800 uppercase tracking-widest mb-2">Description / Notes</label>
+                                </section>
+
+                                <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-950/[0.03] sm:p-5">
+                                    <label htmlFor="transfer-description" className="mb-1.5 block text-xs font-bold text-slate-700">Description <span className="font-medium text-slate-400">(optional)</span></label>
                                     <input
+                                        id="transfer-description"
                                         type="text"
                                         value={transferData.description}
                                         onChange={e => setTransferData('description', e.target.value)}
                                         className={inputClass}
-                                        placeholder="e.g. Bank to Cash transfer for petty expenses"
+                                        placeholder="Add a note for this transfer"
                                     />
-                                </div>
+                                </section>
                             </div>
 
-                            <div className="px-8 py-6 border-t border-slate-300 bg-white flex justify-end gap-4 shrink-0 rounded-b-3xl">
-                                <button type="button" onClick={() => setShowTransferModal(false)} className="rounded-xl border border-slate-400 bg-white px-8 py-3.5 text-[14px] font-bold text-slate-800 hover:bg-slate-50 shadow-sm transition-colors">
+                            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-white px-4 py-4 sm:flex-row sm:justify-end sm:gap-3 sm:px-7">
+                                <button type="button" onClick={() => setShowTransferModal(false)} className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-[13px] font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300">
                                     Cancel
                                 </button>
-                                <button type="submit" disabled={transferProcessing} className="rounded-xl bg-purple-600 px-10 py-3.5 text-[14px] font-bold text-white hover:bg-purple-700 shadow-md disabled:opacity-70 transition-all flex items-center gap-2 border-b-4 border-purple-800 active:border-b-0 active:translate-y-1">
-                                    {transferProcessing ? <><i className="fa-solid fa-spinner fa-spin text-lg"></i> Processing...</> : <><i className="fa-solid fa-check text-lg"></i> Complete Transfer</>}
+                                <button type="submit" disabled={transferProcessing} className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-6 py-3 text-[13px] font-extrabold text-white shadow-lg shadow-indigo-600/20 transition hover:-translate-y-0.5 hover:from-violet-700 hover:to-indigo-700 hover:shadow-indigo-600/30 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+                                    {transferProcessing ? <><i className="fa-solid fa-spinner fa-spin"></i> Processing transfer...</> : <><i className="fa-solid fa-arrow-right-arrow-left"></i> Complete transfer</>}
                                 </button>
                             </div>
                         </form>
@@ -1385,20 +1458,8 @@ export default function Index({
                             <div className="p-8 overflow-y-auto custom-table-scroll space-y-6 bg-slate-50">
 
                                 <div className="bg-white p-6 rounded-2xl border border-slate-300 shadow-md">
-                                    <label className="block text-[12px] font-black text-slate-800 uppercase tracking-widest mb-2">Select Account <span className="text-red-600">*</span></label>
-                                    <div className="relative">
-                                        <CustomSelect
-                                            value={data.account_id}
-                                            onChange={(e) => setData('account_id', e.target.value)}
-                                            className={`${inputClass} appearance-none pr-10 cursor-pointer`}
-                                            style={{ backgroundImage: 'none' }}
-                                            required
-                                        >
-                                            <option value="">Choose an account...</option>
-                                            {accounts.map(a => <option key={a.id} value={a.id}>{a.name} (Bal: ৳{parseFloat(a.current_balance).toLocaleString('en-IN')})</option>)}
-                                        </CustomSelect>
-                                    </div>
-                                    {errors.account_id && <p className="text-red-600 text-[11px] font-bold mt-1.5">{errors.account_id}</p>}
+                                    <label className="mb-2 block text-[12px] font-black uppercase tracking-widest text-slate-800">Account <span className="text-red-600">*</span></label>
+                                    <DefaultAccountField accounts={accounts} value={data.account_id} onChange={value => setData('account_id', value)} error={errors.account_id} />
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-slate-300 shadow-md">

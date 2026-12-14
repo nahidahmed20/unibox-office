@@ -52,6 +52,8 @@ export default function TransactionsReport({ transactions = { data: [], links: [
         investment_return: { label: 'Investment Return', className: 'bg-amber-50 text-amber-700 border-amber-200' },
         loan_received: { label: 'Loan Borrowed', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
         loan_repayment: { label: 'Loan Repayment', className: 'bg-rose-50 text-rose-700 border-rose-200' },
+        loan_given: { label: 'Loan Given', className: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+        loan_collection: { label: 'Loan Collection', className: 'bg-teal-50 text-teal-700 border-teal-200' },
         staff_advance: { label: 'Staff Advance', className: 'bg-violet-50 text-violet-700 border-violet-200' },
         client_advance: { label: 'Client Advance', className: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200' },
         vendor_payment:      { label: 'Vendor Payment',      className: 'bg-orange-50 text-orange-700 border-orange-200' },

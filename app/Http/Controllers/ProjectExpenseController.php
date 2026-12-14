@@ -376,8 +376,9 @@ class ProjectExpenseController extends Controller
                     'amount' => $overpayment,
                     'description' => "Advance from overpaid expense #{$expense->id}: {$expense->title}"
                 ]);
-            } elseif ($request->filled('return_account_id')) {
-                $returnAccount = Account::findOrFail($request->return_account_id);
+            } else {
+                $returnAccountId = $request->input('return_account_id');
+                $returnAccount = Account::findOrFail($returnAccountId);
                 $returnAccount->increment('current_balance', $overpayment);
                 Transaction::create([
                     'account_id'       => $returnAccount->id,

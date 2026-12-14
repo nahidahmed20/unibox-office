@@ -97,6 +97,10 @@ const formatFooterText = (text) => {
 export default function Print({ invoice, dbSettings }) {
 
     const projectNames = [...new Set((invoice?.items || []).map(item => item.project?.title).filter(Boolean))];
+    const companyName = invoice?.client?.company_name || invoice?.client?.name || 'Unknown Client';
+    const documentTitle = [companyName, projectNames.join(', ') || invoice?.invoice_number]
+        .filter(Boolean)
+        .join(' - ');
 
     const settings = {
         show_logo: dbSettings?.show_logo ?? true,
@@ -164,7 +168,8 @@ export default function Print({ invoice, dbSettings }) {
         .invoice-table th { text-align: center; background-color: #f8fafc; font-weight: bold; color: #1e293b; }
         .text-center { text-align: center; } .text-right { text-align: right; }
         .align-top { vertical-align: top; } .align-middle { vertical-align: middle; }
-        .html-text-box { font-size: 14px; line-height: 1.5; color: #333; }
+        .html-text-box { font-size: 14px; line-height: 1.3; color: #333; }
+        .html-text-box p { margin: 0; }
         .bank-info { line-height: 1.6; font-size: 13px; margin-bottom: 60px; }
         .signature-section { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 80px; padding: 0 10px; }
         .sign-box { width: 180px; text-align: center; position: relative; height: 100px; }
@@ -179,7 +184,21 @@ export default function Print({ invoice, dbSettings }) {
         @media print {
             body { margin: 0; background: #fff; }
             @page { size: A4 portrait; margin: 0; }
-            .invoice-container { margin: 0; border: none; box-shadow: none; padding-top: 15mm; min-height: 100vh; }
+            .invoice-container { width: 210mm; height: auto; min-height: 0; margin: 0; border: none; box-shadow: none; overflow: visible; padding: 10mm 15mm; }
+            .invoice-content { padding-top: 0; }
+            img.invoice-logo { height: 45px; margin-bottom: 16px; }
+            .info-section { margin-bottom: 16px; }
+            .invoice-table { margin-bottom: 12px; }
+            .invoice-table th, .invoice-table td { padding: 6px 8px; }
+            .invoice-table { page-break-inside: auto; }
+            .invoice-table thead { display: table-header-group; }
+            .invoice-table tr { break-inside: avoid; page-break-inside: avoid; }
+            .invoice-closing { break-inside: avoid; page-break-inside: avoid; }
+            .bank-info { margin-bottom: 15px; }
+            .signature-section { margin-top: 15px; }
+            .sign-box { height: 70px; }
+            .signature-image { height: 70px; }
+            .invoice-footer { margin-top: 16px; padding-top: 10px; }
             .print-action-bar { display: none !important; }
         }
     `;
@@ -195,7 +214,7 @@ export default function Print({ invoice, dbSettings }) {
             </div>
 
             <div className="invoice-container">
-                <Head title={`Invoice - ${projectNames.join(', ') || invoice.invoice_number}`} />
+                <Head title={`exact:${documentTitle}`} />
 
                 <div className="watermark" style={{ visibility: settings.show_watermark ? 'visible' : 'hidden' }}>UNIBOX</div>
                 {invoice.status === 'paid' && <div className="paid-stamp">PAID</div>}
@@ -319,42 +338,43 @@ export default function Print({ invoice, dbSettings }) {
                         </tbody>
                     </table>
 
-                    <div className="bank-info" style={{ visibility: settings.show_bank_info ? 'visible' : 'hidden' }}>
-                        {settings.bank_details ? (
-                            <div className="html-text-box" style={{ whiteSpace: 'pre-wrap' }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatBankText(settings.bank_details)) }}></div>
-                        ) : (
-                            <div className="html-text-box">
-                                <p><strong>A/C No:</strong> 2304997144001</p>
-                                <p><strong>Name:</strong> MD MOUDUD ISLAM</p>
-                                <p><strong>Routing No:</strong> 225263527</p>
-                                <p>ELEPHANT ROAD </p>
-                                <p><strong>City Bank</strong></p>
+                    <div className="invoice-closing">
+                        <div className="bank-info" style={{ visibility: settings.show_bank_info ? 'visible' : 'hidden' }}>
+                            {settings.bank_details ? (
+                                <div className="html-text-box" style={{ whiteSpace: 'pre-wrap' }} dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatBankText(settings.bank_details)) }}></div>
+                            ) : (
+                                <div className="html-text-box">
+                                    <p><strong>A/C No:</strong> 2304997144001</p>
+                                    <p><strong>Name:</strong> MD MOUDUD ISLAM</p>
+                                    <p><strong>Routing No:</strong> 225263527</p>
+                                    <p>ELEPHANT ROAD </p>
+                                    <p><strong>City Bank</strong></p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="signature-section" style={{ visibility: settings.show_signature ? 'visible' : 'hidden' }}>
+                            <div className="sign-box">
+                                <div className="sign-line">Received by</div>
                             </div>
-                        )}
-                    </div>
 
-                    <div className="signature-section" style={{ visibility: settings.show_signature ? 'visible' : 'hidden' }}>
-                        <div className="sign-box">
-                            <div className="sign-line">Received by</div>
+                            <div className="sign-box">
+                                {settings.show_seal && <img src="/paid_sill.png" alt="Signature Seal" className="signature-image" />}
+                                <div className="sign-line">Authorized Signature</div>
+                            </div>
                         </div>
 
-                        <div className="sign-box">
-                            {settings.show_seal && <img src="/paid_sill.png" alt="Signature Seal" className="signature-image" />}
-                            <div className="sign-line">Authorized Signature</div>
+                        <div className="invoice-footer" style={{ visibility: settings.show_footer ? 'visible' : 'hidden' }}>
+                            {settings.footer_text ? (
+                                <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatFooterText(settings.footer_text)) }}></div>
+                            ) : (
+                                <>
+                                    <p style={{ color: '#147a5b', fontSize: '18px', fontWeight: 'bold', marginBottom: '8px' }}>Thank you for your business!</p>
+                                    <p style={{ marginBottom: '3px', fontSize: '13px' }}>Address: 278/3/A, Sardar Villa, 5th Floor, Kataban Dhal, Kataban, Dhaka-1205</p>
+                                    <p style={{ marginBottom: '3px', fontSize: '13px' }}>Email: uniboxbd4u@gmail.com, Phone: +880 1979 997 027</p>
+                                </>
+                            )}
                         </div>
-                    </div>
-
-                    {/* 🟢 Updated Dynamic Footer Text */}
-                    <div className="invoice-footer" style={{ visibility: settings.show_footer ? 'visible' : 'hidden' }}>
-                        {settings.footer_text ? (
-                            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(formatFooterText(settings.footer_text)) }}></div>
-                        ) : (
-                            <>
-                                <p style={{ color: '#147a5b', fontSize: '18px', fontWeight: 'bold', marginBottom: '8px' }}>Thank you for your business!</p>
-                                <p style={{ marginBottom: '3px', fontSize: '13px' }}>Address: 278/3/A, Sardar Villa, 5th Floor, Kataban Dhal, Kataban, Dhaka-1205</p>
-                                <p style={{ marginBottom: '3px', fontSize: '13px' }}>Email: uniboxbd4u@gmail.com, Phone: +880 1979 997 027</p>
-                            </>
-                        )}
                     </div>
 
                 </div>

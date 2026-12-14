@@ -8,6 +8,7 @@ const money = (value) => `৳ ${Number(value || 0).toLocaleString('en-IN', { min
 const holdings = [
     ['account_balance', 'Bank and accounts', 'fa-building-columns', 'blue', 'Current balance of all active accounts'],
     ['client_due', 'Client receivable', 'fa-file-invoice-dollar', 'emerald', 'Amount still receivable from clients'],
+    ['loan_receivable', 'Loans receivable', 'fa-hand-holding-dollar', 'indigo', 'Principal still receivable from borrowers'],
     ['vendor_advance', 'Vendor advance', 'fa-hand-holding-dollar', 'amber', 'Unused money held in vendor wallets'],
     ['staff_advance', 'Staff advance', 'fa-user-clock', 'orange', 'Outstanding advance currently with staff'],
     ['asset_value', 'Asset value', 'fa-boxes-stacked', 'violet', 'Total purchase value of recorded assets'],
@@ -112,7 +113,7 @@ function Breakdown({ title, icon, rows, columns, empty = 'No records found' }) {
     );
 }
 
-export default function FinancialPosition({ summary = {}, accounts = [], clientAdvances = [], vendorPositions = [], clientDues = [], staffAdvances = [], alerts = [], unpaidSalariesDetails = [], activeInvestments = [], activeLoans = [], assetsList = [], shopProducts = [] }) {
+export default function FinancialPosition({ summary = {}, accounts = [], clientAdvances = [], vendorPositions = [], clientDues = [], staffAdvances = [], alerts = [], unpaidSalariesDetails = [], activeInvestments = [], activeLoans = [], activeLentLoans = [], assetsList = [], shopProducts = [] }) {
     
     // 🟢 Net Worth / Position Calculation
     const totalHoldings = useMemo(() => {
@@ -224,6 +225,7 @@ export default function FinancialPosition({ summary = {}, accounts = [], clientA
                     
                     <Breakdown title="Active investments liability" icon="fa-arrow-trend-up" rows={activeInvestments} columns={[{ key: 'name', label: 'Investor' }, { key: 'gross', label: 'Gross', number: true }, { key: 'returned', label: 'Returned', number: true }, { key: 'balance', label: 'Balance due', number: true, highlight: 'text-indigo-700' }]} empty="No active investments." />
                     <Breakdown title="Outstanding borrowed loans" icon="fa-hand-holding-dollar" rows={activeLoans} columns={[{ key: 'name', label: 'Lender' }, { key: 'borrowed', label: 'Borrowed', number: true }, { key: 'returned', label: 'Principal returned', number: true }, { key: 'balance', label: 'Balance due', number: true, highlight: 'text-rose-700' }]} empty="No outstanding loans." />
+                    <Breakdown title="Outstanding loans lent" icon="fa-hand-holding-dollar" rows={activeLentLoans} columns={[{ key: 'name', label: 'Borrower' }, { key: 'lent', label: 'Lent', number: true }, { key: 'received', label: 'Principal received', number: true }, { key: 'balance', label: 'Receivable', number: true, highlight: 'text-indigo-700' }]} empty="No outstanding loans lent." />
                     
                     {/* 🟢 NEW: Assets Breakdown */}
                     <Breakdown title="Company Assets" icon="fa-boxes-stacked" rows={assetsList} columns={[{ key: 'name', label: 'Asset Name' }, { key: 'value', label: 'Purchase Value', number: true, highlight: 'text-violet-700' }]} empty="No assets recorded." />

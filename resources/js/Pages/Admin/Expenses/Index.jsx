@@ -831,7 +831,7 @@ export default function Index({
                                                     })()}
                                                 </>
                                             )}
-                                            {errors.account_id && data.pay_type === 'account' && <p className="text-red-600 text-[11px] font-bold mt-1.5">{errors.account_id}</p>}
+                                            {(errors.account_payments || errors.account_id) && data.pay_type === 'account' && <p className="text-red-600 text-[11px] font-bold mt-1.5">{errors.account_payments || errors.account_id}</p>}
                                             {errors.advance_user_id && data.pay_type === 'advance' && <p className="text-red-600 text-[11px] font-bold mt-1.5">{errors.advance_user_id}</p>}
                                             {errors.vendor_id && data.pay_type === 'vendor' && <p className="text-red-600 text-[11px] font-bold mt-1.5">{errors.vendor_id}</p>}
                                         </div>

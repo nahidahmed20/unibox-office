@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Account;
+use App\Models\Client;
+use App\Models\ClientAdvance;
 use App\Models\EmployeeProfile;
 use App\Models\Loan;
 use App\Models\LoanLender;
@@ -42,10 +44,22 @@ class LoanController extends Controller
         }
 
         $filteredLoanIds = (clone $query)->select('loans.id');
-        $totalBorrowed = (clone $query)->sum('amount');
-        $totalPrincipalReturned = LoanPayment::whereIn('loan_id', (clone $filteredLoanIds))->sum('principal_amount');
-        $totalInterestPaid = LoanPayment::whereIn('loan_id', (clone $filteredLoanIds))->sum('interest_amount');
-        $totalDue = max((float) $totalBorrowed - (float) $totalPrincipalReturned, 0);
+        $borrowedLoanIds = (clone $query)->whereHas('lender', fn ($builder) => $builder->where('direction', 'borrowed'))->select('loans.id');
+        $lentLoanIds = (clone $query)->whereHas('lender', fn ($builder) => $builder->where('direction', 'lent'))->select('loans.id');
+        $totalBorrowed = (float) Loan::whereIn('id', clone $borrowedLoanIds)->sum('amount');
+        $totalLent = (float) Loan::whereIn('id', clone $lentLoanIds)->sum('amount');
+        $totalPrincipalReturned = (float) LoanPayment::whereIn('loan_id', clone $borrowedLoanIds)->sum('principal_amount');
+        $totalPrincipalReceived = (float) LoanPayment::whereIn('loan_id', clone $lentLoanIds)->sum('principal_amount');
+        $totalInterestPaid = (float) LoanPayment::whereIn('loan_id', clone $borrowedLoanIds)->sum('interest_amount');
+        $totalInterestReceived = (float) LoanPayment::whereIn('loan_id', clone $lentLoanIds)->sum('interest_amount');
+        $totalDue = Loan::whereIn('id', clone $borrowedLoanIds)
+            ->withSum('payments as principal_returned', 'principal_amount')
+            ->get()
+            ->sum(fn (Loan $loan) => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0));
+        $totalReceivable = Loan::whereIn('id', clone $lentLoanIds)
+            ->withSum('payments as principal_returned', 'principal_amount')
+            ->get()
+            ->sum(fn (Loan $loan) => max((float) $loan->amount - (float) ($loan->principal_returned ?? 0), 0));
         $lenderQuery = LoanLender::whereIn(
             'id',
             (clone $query)->select('loan_lender_id')->distinct()
@@ -69,9 +83,9 @@ class LoanController extends Controller
 
         $pageLoans = $loans->getCollection()->flatMap(fn (LoanLender $lender) => $lender->loans);
         $pageLoanIds = $pageLoans->pluck('id');
-        $credits = Transaction::where('transactionable_type', Loan::class)
+        $loanMovements = Transaction::where('transactionable_type', Loan::class)
             ->whereIn('transactionable_id', $pageLoanIds)
-            ->where('type', 'credit')
+            ->whereIn('type', ['credit', 'debit'])
             ->orderBy('id')
             ->get()
             ->groupBy('transactionable_id');
@@ -84,19 +98,20 @@ class LoanController extends Controller
         $paymentTransactions = Transaction::with('account:id,name')
             ->where('transactionable_type', LoanPayment::class)
             ->whereIn('transactionable_id', $payments->flatten()->pluck('id'))
-            ->where('type', 'debit')
+            ->whereIn('type', ['credit', 'debit'])
             ->orderBy('id')
             ->get()
             ->groupBy('transactionable_id');
 
-        $loans->getCollection()->each(function (LoanLender $lender) use ($credits, $payments, $paymentTransactions) {
-            $lender->loans->each(function (Loan $loan) use ($credits, $payments, $paymentTransactions) {
+        $loans->getCollection()->each(function (LoanLender $lender) use ($loanMovements, $payments, $paymentTransactions) {
+            $lender->loans->each(function (Loan $loan) use ($lender, $loanMovements, $payments, $paymentTransactions) {
                 $loan->due_amount = max((float) $loan->amount - (float) $loan->principal_returned, 0);
                 $loan->status = $loan->due_amount <= 0 ? 'fully_paid' : 'active';
-                $loan->account_payments = ($credits[$loan->id] ?? collect())->map(fn (Transaction $transaction) => [
+                $loan->account_payments = ($loanMovements[$loan->id] ?? collect())->map(fn (Transaction $transaction) => [
                     'account_id' => $transaction->account_id,
                     'amount' => (float) $transaction->amount,
                 ])->values();
+                $loan->direction = $lender->direction;
                 $loan->payment_history = ($payments[$loan->id] ?? collect())->map(function (LoanPayment $payment) use ($paymentTransactions) {
                     $payment->account_payments = ($paymentTransactions[$payment->id] ?? collect())->map(fn (Transaction $transaction) => [
                         'account_id' => $transaction->account_id,
@@ -128,18 +143,26 @@ class LoanController extends Controller
             ])
             ->filter(fn ($employee) => filled($employee['name']))
             ->values();
-        $otherLenders = LoanLender::where('source', 'other')->orderBy('name')->get(['name', 'phone']);
+        $otherLenders = LoanLender::where('source', 'other')->where('direction', 'borrowed')->orderBy('name')->get(['name', 'phone']);
+        $otherBorrowers = LoanLender::where('source', 'other')->where('direction', 'lent')->orderBy('name')->get(['name', 'phone']);
+        $clients = Client::select('id', 'name', 'company_name')->orderBy('name')->get();
 
         return Inertia::render('Admin/Loans/Index', [
             'loans' => $loans,
             'accounts' => $accounts,
+            'clients' => $clients,
             'employees' => $employees,
             'otherLenders' => $otherLenders,
+            'otherBorrowers' => $otherBorrowers,
             'filters' => $request->only(['search', 'per_page', 'start_date', 'end_date']),
             'totalBorrowed' => $totalBorrowed,
+            'totalLent' => $totalLent,
             'totalDue' => $totalDue,
+            'totalReceivable' => $totalReceivable,
             'totalPrincipalReturned' => $totalPrincipalReturned,
+            'totalPrincipalReceived' => $totalPrincipalReceived,
             'totalInterestPaid' => $totalInterestPaid,
+            'totalInterestReceived' => $totalInterestReceived,
         ]);
     }
 
@@ -163,12 +186,14 @@ class LoanController extends Controller
             AccountMovementObserver::suppress($loan);
             $loan->save();
 
+            $movementType = $this->loanMovementType($lender->direction);
+            $description = $lender->direction === 'lent' ? 'Loan given to ' : 'Loan received from ';
             app(AccountAllocationService::class)->replace(
                 $loan,
                 $allocations,
-                'credit',
+                $movementType,
                 $validated['date'],
-                'Loan received from '.$lender->name.($validated['purpose'] ? " ({$validated['purpose']})" : '')
+                $description.$lender->name.($validated['purpose'] ? " ({$validated['purpose']})" : '')
             );
         });
 
@@ -184,6 +209,12 @@ class LoanController extends Controller
         DB::transaction(function () use ($validated, $allocations, $loan) {
             $loan = Loan::lockForUpdate()->findOrFail($loan->id);
             $principalReturned = (float) $loan->payments()->sum('principal_amount');
+            $loan->loadMissing('lender');
+            if ($loan->lender?->direction !== $validated['direction'] && $loan->payments()->exists()) {
+                throw ValidationException::withMessages([
+                    'direction' => 'Loan direction cannot be changed after repayments have been recorded.',
+                ]);
+            }
             if ((float) $validated['amount'] < $principalReturned) {
                 throw ValidationException::withMessages([
                     'amount' => "Loan amount cannot be less than principal already returned ({$principalReturned}).",
@@ -191,7 +222,7 @@ class LoanController extends Controller
             }
 
             $service = app(AccountAllocationService::class);
-            $this->reverseLoanCredit($loan, $service);
+            $this->reverseLoanMovement($loan, $service);
             $lender = $this->resolveLender($validated);
 
             AccountMovementObserver::suppress($loan);
@@ -205,12 +236,14 @@ class LoanController extends Controller
                 'status' => (float) $validated['amount'] <= $principalReturned ? 'fully_paid' : 'active',
             ]);
 
+            $movementType = $this->loanMovementType($lender->direction);
+            $description = $lender->direction === 'lent' ? 'Loan given to ' : 'Loan received from ';
             $service->replace(
                 $loan,
                 $allocations,
-                'credit',
+                $movementType,
                 $validated['date'],
-                'Loan received from '.$lender->name.($validated['purpose'] ? " ({$validated['purpose']})" : '')
+                $description.$lender->name.($validated['purpose'] ? " ({$validated['purpose']})" : '')
             );
         });
 
@@ -227,11 +260,67 @@ class LoanController extends Controller
                 ]);
             }
 
-            $this->reverseLoanCredit($loan, app(AccountAllocationService::class));
+            $this->reverseLoanMovement($loan, app(AccountAllocationService::class));
             $loan->delete();
         });
 
         return redirect()->back()->with('success', 'Loan record deleted.');
+    }
+
+    public function convertToClientAdvance(Request $request, Loan $loan)
+    {
+        $validated = $request->validate([
+            'client_id' => 'required|exists:clients,id',
+            'note' => 'nullable|string',
+        ]);
+
+        DB::transaction(function () use ($validated, $loan) {
+            $loan = Loan::with('lender')->lockForUpdate()->findOrFail($loan->id);
+
+            if ($loan->lender?->direction !== 'borrowed') {
+                throw ValidationException::withMessages([
+                    'error' => 'Only money borrowed into the company can be converted to client advance.',
+                ]);
+            }
+            if ($loan->payments()->exists()) {
+                throw ValidationException::withMessages([
+                    'error' => 'Loans with repayment history cannot be converted.',
+                ]);
+            }
+
+            $accountId = $loan->account_id
+                ?? Transaction::where('transactionable_type', $loan->getMorphClass())
+                    ->where('transactionable_id', $loan->id)
+                    ->where('type', 'credit')
+                    ->value('account_id');
+            if (!$accountId) {
+                throw ValidationException::withMessages([
+                    'error' => 'No source account is linked to this loan.',
+                ]);
+            }
+
+            $advance = ClientAdvance::create([
+                'client_id' => $validated['client_id'],
+                'account_id' => $accountId,
+                'amount' => $loan->amount,
+                'used_amount' => 0,
+                'date' => $loan->date,
+                'note' => $validated['note'] ?? $loan->note,
+                'is_settled' => false,
+            ]);
+
+            Transaction::where('transactionable_type', $loan->getMorphClass())
+                ->where('transactionable_id', $loan->id)
+                ->update([
+                    'transactionable_type' => $advance->getMorphClass(),
+                    'transactionable_id' => $advance->id,
+                    'description' => 'Client Advance Received. ' . ($validated['note'] ?? $loan->purpose ?? ''),
+                ]);
+
+            $loan->delete();
+        });
+
+        return redirect()->back()->with('success', 'Loan converted to client advance successfully.');
     }
 
     public function repay(Request $request, Loan $loan)
@@ -281,12 +370,14 @@ class LoanController extends Controller
                 $loan->update(['status' => 'fully_paid']);
             }
 
+            $movementType = $loan->lender->direction === 'lent' ? 'credit' : 'debit';
+            $description = $loan->lender->direction === 'lent' ? 'Loan repayment received from ' : 'Loan repayment to ';
             app(AccountAllocationService::class)->replace(
                 $payment,
                 $allocations,
-                'debit',
+                $movementType,
                 $validated['payment_date'],
-                'Loan repayment to '.$loan->lender->name.($validated['note'] ? " ({$validated['note']})" : '')
+                $description.$loan->lender->name.($validated['note'] ? " ({$validated['note']})" : '')
             );
         });
 
@@ -420,12 +511,14 @@ class LoanController extends Controller
                     $loan->update(['status' => 'fully_paid']);
                 }
 
+                $movementType = $loan->lender->direction === 'lent' ? 'credit' : 'debit';
+                $description = $loan->lender->direction === 'lent' ? 'Loan repayment received from ' : 'Combined loan repayment to ';
                 $allocationService->replace(
                     $payment,
                     $allocations,
-                    'debit',
+                    $movementType,
                     $validated['payment_date'],
-                    'Combined loan repayment to '.$loan->lender->name.($validated['note'] ? " ({$validated['note']})" : '')
+                    $description.$loan->lender->name.($validated['note'] ? " ({$validated['note']})" : '')
                 );
             }
         });
@@ -436,6 +529,7 @@ class LoanController extends Controller
     private function validatedLoanInput(Request $request): array
     {
         $validated = $request->validate([
+            'direction' => 'nullable|in:borrowed,lent',
             'lender_source' => 'required|in:staff,other',
             'employee_profile_id' => 'required_if:lender_source,staff|nullable|integer|exists:employee_profiles,id',
             'lender_name' => 'required_if:lender_source,other|nullable|string|max:255',
@@ -447,7 +541,13 @@ class LoanController extends Controller
             'purpose' => 'nullable|string|max:255',
             'note' => 'nullable|string',
         ]);
-        $validated += ['lender_phone' => null, 'purpose' => null, 'note' => null];
+        $validated += ['direction' => 'borrowed', 'lender_phone' => null, 'purpose' => null, 'note' => null];
+
+        if ($validated['direction'] === 'lent' && $validated['lender_source'] !== 'other') {
+            throw ValidationException::withMessages([
+                'lender_source' => 'Loans given to others must be recorded with a named borrower.',
+            ]);
+        }
 
         if ($validated['lender_source'] === 'staff') {
             $profile = EmployeeProfile::with('user')
@@ -473,8 +573,12 @@ class LoanController extends Controller
     private function resolveLender(array $validated): LoanLender
     {
         $attributes = $validated['lender_source'] === 'staff'
-            ? ['employee_profile_id' => $validated['employee_profile_id']]
+            ? [
+                'direction' => $validated['direction'],
+                'employee_profile_id' => $validated['employee_profile_id'],
+            ]
             : [
+                'direction' => $validated['direction'],
                 'source' => 'other',
                 'name' => $validated['lender_name'],
                 'phone' => $validated['lender_phone'],
@@ -497,16 +601,23 @@ class LoanController extends Controller
         return $lender;
     }
 
-    private function reverseLoanCredit(Loan $loan, AccountAllocationService $service): void
+    private function loanMovementType(string $direction): string
     {
+        return $direction === 'lent' ? 'debit' : 'credit';
+    }
+
+    private function reverseLoanMovement(Loan $loan, AccountAllocationService $service): void
+    {
+        $loan->loadMissing('lender');
+        $movementType = $this->loanMovementType($loan->lender?->direction ?? 'borrowed');
         $credits = Transaction::where('transactionable_type', $loan->getMorphClass())
             ->where('transactionable_id', $loan->id)
-            ->where('type', 'credit')
+            ->where('type', $movementType)
             ->lockForUpdate()
             ->get();
 
         if ($credits->isNotEmpty()) {
-            $service->reverse($loan, 'credit');
+            $service->reverse($loan, $movementType);
 
             return;
         }
@@ -516,11 +627,17 @@ class LoanController extends Controller
         }
 
         $account = Account::whereKey($loan->account_id)->lockForUpdate()->first();
-        if ($account && (float) $account->current_balance < (float) $loan->amount) {
+        if ($movementType === 'credit' && $account && (float) $account->current_balance < (float) $loan->amount) {
             throw ValidationException::withMessages([
                 'account_payments' => 'Insufficient account balance to reverse this loan.',
             ]);
         }
-        $account?->decrement('current_balance', $loan->amount);
+        if ($account) {
+            if ($movementType === 'credit') {
+                $account->decrement('current_balance', $loan->amount);
+            } else {
+                $account->increment('current_balance', $loan->amount);
+            }
+        }
     }
 }

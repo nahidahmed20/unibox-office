@@ -115,6 +115,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('investments', InvestmentController::class)->names('admin.investments');
     Route::post('loans/bulk-repay', [LoanController::class, 'bulkRepay'])->name('admin.loans.bulk-repay');
     Route::post('loans/{loan}/repay', [LoanController::class, 'repay'])->name('admin.loans.repay');
+    Route::post('loans/{loan}/convert-client-advance', [LoanController::class, 'convertToClientAdvance'])->name('admin.loans.convert-client-advance');
     Route::resource('loans', LoanController::class)->only(['index', 'store', 'update', 'destroy'])->names('admin.loans');
     Route::post('/advances/{id}/return', [AdvanceController::class, 'returnMoney'])->name('admin.advances.returnMoney');
     Route::get('/advances/ledger/{userId}', [AdvanceController::class, 'employeeLedger'])
@@ -124,6 +125,7 @@ Route::middleware('auth')->group(function () {
     Route::post('transactions/transfer', [TransactionController::class, 'transfer'])->name('admin.transactions.transfer');
     Route::resource('transactions', TransactionController::class)->names('admin.transactions');
     Route::resource('accounts', AccountController::class)->names('admin.accounts');
+    Route::post('accounts/{account}/set-default', [AccountController::class, 'setDefault'])->name('admin.accounts.set-default');
 
     // web.php
     Route::get('/invoices/{id}/print', [InvoiceController::class, 'print'])->name('admin.invoices.print');
