@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef } from "react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { useForm, Head, router, Link, usePage } from "@inertiajs/react";
@@ -648,8 +649,7 @@ export default function Index({ tasks = { data: [], links: [] }, projects = [], 
 
                                         <div>
                                             <label className="block text-[12px] font-bold text-gray-600 uppercase tracking-wider mb-2">Target Due Date</label>
-                                            <input 
-                                                type="date" 
+                                            <DateField
                                                 value={data.due_date} 
                                                 onChange={(e) => setData("due_date", e.target.value)} 
                                                 className="w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-[13.5px] font-bold text-gray-700 outline-none transition-shadow focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 shadow-sm cursor-pointer" 

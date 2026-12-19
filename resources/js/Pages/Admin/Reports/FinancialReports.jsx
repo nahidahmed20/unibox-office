@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router } from '@inertiajs/react';
@@ -162,7 +163,7 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                 </head>
                 <body>
                     <h2>${title}</h2>
-                    <p>Generated Report Date: ${new Date().toLocaleDateString()}</p>
+                    <p>Generated Report Date: ${new Date().toLocaleDateString('en-GB')}</p>
                     ${tableContent.outerHTML}
                 </body>
             </html>
@@ -405,9 +406,9 @@ export default function FinancialReports({ clientsReport = [], monthlyReport = [
                         />
                         <span className="hidden h-6 w-px bg-white/10 md:block"></span>
                         <div className="flex items-center gap-2">
-                            <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setFilterYear(''); setFilterMonth(''); }} className={darkInput} />
+                            <DateField value={startDate} onChange={(e) => { setStartDate(e.target.value); setFilterYear(''); setFilterMonth(''); }} className={darkInput} />
                             <span className="text-slate-500">–</span>
-                            <input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setFilterYear(''); setFilterMonth(''); }} className={darkInput} />
+                            <DateField value={endDate} onChange={(e) => { setEndDate(e.target.value); setFilterYear(''); setFilterMonth(''); }} className={darkInput} />
                         </div>
                         {hasFilters && (
                             <button onClick={resetFilters} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-bold text-rose-300 transition hover:bg-rose-500/20 hover:text-rose-200">

@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router, Link, usePage } from '@inertiajs/react';
@@ -470,13 +471,11 @@ export default function Index({ invoices = { data: [], links: [] }, clients = []
 
                         {/* Date Range Picker */}
                         <div className="flex w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2 shadow-sm transition-all focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-indigo-500/10 sm:w-auto">
-                            <input
-                                type="date" value={dateFrom} onChange={(e) => handleFilterChange('date_from', e.target.value)}
+                            <DateField value={dateFrom} onChange={(e) => handleFilterChange('date_from', e.target.value)}
                                 className="border-none bg-transparent px-2 py-2.5 text-[13px] font-semibold text-slate-700 outline-none focus:ring-0 cursor-pointer w-full"
                             />
                             <span className="text-slate-300 font-bold">-</span>
-                            <input
-                                type="date" value={dateTo} onChange={(e) => handleFilterChange('date_to', e.target.value)}
+                            <DateField value={dateTo} onChange={(e) => handleFilterChange('date_to', e.target.value)}
                                 className="border-none bg-transparent px-2 py-2.5 text-[13px] font-semibold text-slate-700 outline-none focus:ring-0 cursor-pointer w-full"
                             />
                         </div>

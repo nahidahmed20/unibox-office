@@ -73,7 +73,7 @@ export default function Index({ notices = { data: [], links: [] } }) {
     const handleCopy = () => {
         if (!recordList.length) return Swal.fire("Empty!", "No data to copy", "warning");
         const text = recordList
-            .map((n) => `${n.title}\t${n.creator?.name || "Admin"}\t${new Date(n.created_at).toLocaleDateString()}\t${n.is_active ? "Active" : "Inactive"}`)
+            .map((n) => `${n.title}\t${n.creator?.name || "Admin"}\t${new Date(n.created_at).toLocaleDateString('en-GB')}\t${n.is_active ? "Active" : "Inactive"}`)
             .join("\n");
         navigator.clipboard.writeText(text);
         Swal.fire({ icon: "success", title: "Copied to Clipboard!", timer: 1000, showConfirmButton: false, toast: true, position: 'top-end' });
@@ -86,7 +86,7 @@ export default function Index({ notices = { data: [], links: [] } }) {
             ...recordList.map(n => [
                 `"${n.title}"`,
                 `"${n.creator?.name ?? 'Admin'}"`,
-                new Date(n.created_at).toLocaleDateString(),
+                new Date(n.created_at).toLocaleDateString('en-GB'),
                 n.is_active ? "Active" : "Inactive"
             ])
         ];
@@ -106,7 +106,7 @@ export default function Index({ notices = { data: [], links: [] } }) {
             recordList.map(n => ({
                 "Title": n.title,
                 "Posted By": n.creator?.name ?? 'Admin',
-                "Date": new Date(n.created_at).toLocaleDateString(),
+                "Date": new Date(n.created_at).toLocaleDateString('en-GB'),
                 "Status": n.is_active ? "Active" : "Inactive"
             }))
         );
@@ -125,7 +125,7 @@ export default function Index({ notices = { data: [], links: [] } }) {
             body: recordList.map(n => [
                 n.title,
                 n.creator?.name ?? 'Admin',
-                new Date(n.created_at).toLocaleDateString(),
+                new Date(n.created_at).toLocaleDateString('en-GB'),
                 n.is_active ? "Active" : "Inactive"
             ])
         });
@@ -349,7 +349,7 @@ export default function Index({ notices = { data: [], links: [] } }) {
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4 font-semibold text-gray-600">
-                                                    <div className="flex items-center gap-1.5"><i className="fa-regular fa-calendar-days text-[11px] text-gray-400"></i> {new Date(record.created_at).toLocaleDateString()}</div>
+                                                    <div className="flex items-center gap-1.5"><i className="fa-regular fa-calendar-days text-[11px] text-gray-400"></i> {new Date(record.created_at).toLocaleDateString('en-GB')}</div>
                                                 </td>
                                                 <td className="px-6 py-4 text-center">
                                                     <span className={`inline-flex px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${statusStyle.bg} ${statusStyle.color}`}>
@@ -467,7 +467,7 @@ export default function Index({ notices = { data: [], links: [] } }) {
                                     {selectedRecord.title}
                                 </h2>
                                 <div className="text-[13px] font-medium text-gray-500 mt-2">
-                                    Posted by <span className="text-indigo-600 font-bold">{selectedRecord.creator?.name || "Admin"}</span> on <i className="fa-regular fa-calendar-days ml-1 mr-0.5 text-gray-400"></i> {new Date(selectedRecord.created_at).toLocaleDateString()}
+                                    Posted by <span className="text-indigo-600 font-bold">{selectedRecord.creator?.name || "Admin"}</span> on <i className="fa-regular fa-calendar-days ml-1 mr-0.5 text-gray-400"></i> {new Date(selectedRecord.created_at).toLocaleDateString('en-GB')}
                                 </div>
                             </div>
 

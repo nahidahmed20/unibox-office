@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, router, Link, usePage } from '@inertiajs/react';
@@ -579,8 +580,7 @@ export default function Index({ attendances = { data: [], links: [] }, users = [
                                             <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-widest mb-2">
                                                 Date <span className="text-red-600">*</span>
                                             </label>
-                                            <input
-                                                type="date"
+                                            <DateField
                                                 value={data.date}
                                                 onChange={e => setData('date', e.target.value)}
                                                 className={`w-full rounded-xl border px-4 py-3 text-[13.5px] font-bold text-slate-900 outline-none transition-all shadow-xs ${editMode ? 'bg-slate-100 text-slate-400 cursor-not-allowed border-slate-200' : 'bg-white cursor-pointer border-slate-300 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10'}`}

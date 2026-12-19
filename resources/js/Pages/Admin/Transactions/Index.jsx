@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, router, Link, usePage } from '@inertiajs/react';
@@ -9,6 +10,20 @@ import DefaultAccountField from '@/Components/DefaultAccountField';
 const Taka = ({ className = "text-[14px]" }) => (
     <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
 );
+
+const localDateInputValue = () => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+const formatTransactionDate = (value) => {
+    if (!value) return '';
+    const [year, month, day] = String(value).slice(0, 10).split('-');
+    return year && month && day ? `${day}/${month}/${year}` : value;
+};
 
 const StatCard = ({ label, value, icon, gradient }) => {
     const tone = gradient.includes('emerald')
@@ -76,11 +91,11 @@ export default function Index({
     const isFirstRender = useRef(true);
 
     const { data, setData, post, put, reset, processing, errors, clearErrors } = useForm({
-        id: '', account_id: '', type: 'credit', amount: '', bank_charge: 0, transaction_date: new Date().toISOString().split('T')[0], description: '', reference_number: ''
+        id: '', account_id: '', type: 'credit', amount: '', bank_charge: 0, transaction_date: localDateInputValue(), description: '', reference_number: ''
     });
 
     const { data: transferData, setData: setTransferData, post: postTransfer, processing: transferProcessing, reset: resetTransfer, errors: transferErrors, clearErrors: clearTransferErrors } = useForm({
-        from_account_id: '', to_account_id: '', amount: '', bank_charge: 0, transaction_date: new Date().toISOString().split('T')[0], description: '', reference_number: ''
+        from_account_id: '', to_account_id: '', amount: '', bank_charge: 0, transaction_date: localDateInputValue(), description: '', reference_number: ''
     });
 
     const applyFilters = (overrides = {}) => {
@@ -305,7 +320,7 @@ export default function Index({
             return dateWiseGroups.map(g => {
                 const breakdown = g.items.map(i => `${i.invoice_number || i.context_label || 'Item'}: ${parseFloat(i.amount).toFixed(2)}`).join(' | ');
                 return [
-                    g.transaction_date,
+                    formatTransactionDate(g.transaction_date),
                     Array.from(g.accounts).join(', ') || 'N/A',
                     g.party_name,
                     g.party_company || '-',
@@ -323,7 +338,7 @@ export default function Index({
             writtenTotals.add(key);
             return [
                 idx + 1,
-                t.transaction_date || '',
+                formatTransactionDate(t.transaction_date),
                 t.account?.name || 'N/A',
                 t.party_name || 'Manual Entry',
                 t.context_label || '-',
@@ -369,7 +384,7 @@ export default function Index({
 
     const openCreateModal = () => {
         clearErrors();
-        setData({ id: '', account_id: '', type: 'credit', amount: '', bank_charge: 0, transaction_date: new Date().toISOString().slice(0, 10), reference_number: '', description: '' });
+        setData({ id: '', account_id: '', type: 'credit', amount: '', bank_charge: 0, transaction_date: localDateInputValue(), reference_number: '', description: '' });
         setEditMode(false); setShowModal(true);
     };
 
@@ -755,8 +770,7 @@ export default function Index({
                                     <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
                                         <i className="fa-regular fa-calendar text-slate-500 mr-1"></i> Start Date
                                     </label>
-                                    <input 
-                                        type="date" 
+                                    <DateField
                                         value={dateFrom} 
                                         onChange={(e) => handleFilterChange('date_from', e.target.value)} 
                                         className={`${inputClass} !py-2 !text-[12.5px]`} 
@@ -768,8 +782,7 @@ export default function Index({
                                     <label className="block text-[11px] font-black text-slate-600 uppercase tracking-wider mb-1">
                                         <i className="fa-regular fa-calendar-check text-slate-500 mr-1"></i> End Date
                                     </label>
-                                    <input 
-                                        type="date" 
+                                    <DateField
                                         value={dateTo} 
                                         onChange={(e) => handleFilterChange('date_to', e.target.value)} 
                                         className={`${inputClass} !py-2 !text-[12.5px]`} 
@@ -934,7 +947,7 @@ export default function Index({
                                                     <td className="px-6 py-4 font-bold text-slate-700 whitespace-nowrap">
                                                         <div className="flex items-center gap-1.5 bg-white border border-slate-300 shadow-sm px-3 py-1.5 rounded-lg w-max text-[12.5px] font-black text-slate-800">
                                                             <i className="fa-regular fa-calendar-check text-[12px] text-indigo-600"></i>
-                                                            {group.transaction_date}
+                                                            {formatTransactionDate(group.transaction_date)}
                                                         </div>
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap">
@@ -1071,7 +1084,7 @@ export default function Index({
                                                 {transactions.from ? transactions.from + index : index + 1}
                                             </td>
                                             <td className="px-6 py-4 font-bold text-slate-700 whitespace-nowrap">
-                                                <div className="flex items-center gap-1.5 bg-white border border-slate-200 shadow-sm px-2.5 py-1.5 rounded-lg w-max text-[12px]"><i className="fa-regular fa-calendar text-[11px] text-slate-400"></i>{trx.transaction_date}</div>
+                                                <div className="flex items-center gap-1.5 bg-white border border-slate-200 shadow-sm px-2.5 py-1.5 rounded-lg w-max text-[12px]"><i className="fa-regular fa-calendar text-[11px] text-slate-400"></i>{formatTransactionDate(trx.transaction_date)}</div>
                                             </td>
 
                                             <td className="px-6 py-4 whitespace-nowrap">
@@ -1395,9 +1408,8 @@ export default function Index({
                                         </div>
                                         <div>
                                             <label htmlFor="transfer-date" className="mb-1.5 block text-xs font-bold text-slate-700">Transaction date <span className="text-rose-500">*</span></label>
-                                            <input
+                                            <DateField
                                                 id="transfer-date"
-                                                type="date"
                                                 value={transferData.transaction_date}
                                                 onChange={e => setTransferData('transaction_date', e.target.value)}
                                                 className={`${inputClass} cursor-pointer`}
@@ -1505,8 +1517,7 @@ export default function Index({
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-slate-300 shadow-md">
                                     <div>
                                         <label className="block text-[12px] font-black text-slate-800 uppercase tracking-widest mb-2">Date <span className="text-red-600">*</span></label>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={data.transaction_date}
                                             onChange={e => setData('transaction_date', e.target.value)}
                                             className={`${inputClass} cursor-pointer`}
@@ -1675,7 +1686,7 @@ export default function Index({
                                 <div className="bg-white p-5 rounded-2xl border border-slate-300 shadow-md">
                                     <span className="block text-[11px] font-black uppercase tracking-widest text-slate-400 mb-1.5"><i className="fa-regular fa-calendar-days mr-1 text-slate-300"></i> Transaction Date</span>
                                     <div className="font-black text-slate-900 text-[14.5px]">
-                                        {selectedTrx.transaction_date}
+                                        {formatTransactionDate(selectedTrx.transaction_date)}
                                     </div>
                                 </div>
                                 <div className="bg-white p-5 rounded-2xl border border-slate-300 shadow-md col-span-2">

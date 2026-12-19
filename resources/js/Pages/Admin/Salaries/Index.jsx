@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import AdminLayout from '@/Layouts/AdminLayout';
@@ -598,7 +599,7 @@ export default function Index({ salaries = { data: [], links: [] }, users = [], 
                                     {data.status === 'paid' && (
                                         <div>
                                             <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">Payment Date</label>
-                                            <input type="date" value={data.payment_date} onChange={e => setData('payment_date', e.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-[11.5px] text-[14px] font-bold outline-none focus:bg-white focus:border-indigo-500" />
+                                            <DateField value={data.payment_date} onChange={e => setData('payment_date', e.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-[11.5px] text-[14px] font-bold outline-none focus:bg-white focus:border-indigo-500" />
                                         </div>
                                     )}
                                 </div>
@@ -700,7 +701,7 @@ export default function Index({ salaries = { data: [], links: [] }, users = [], 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
                                     <div>
                                         <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">Payment Date <span className="text-red-500">*</span></label>
-                                        <input type="date" value={paymentForm.data.date} onChange={e => paymentForm.setData('date', e.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-[11.5px] text-[14px] font-bold text-gray-800 outline-none transition-all focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 shadow-sm cursor-pointer" required />
+                                        <DateField value={paymentForm.data.date} onChange={e => paymentForm.setData('date', e.target.value)} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-[11.5px] text-[14px] font-bold text-gray-800 outline-none transition-all focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 shadow-sm cursor-pointer" required />
                                         {paymentForm.errors.date && <p className="text-rose-500 text-[11px] font-bold mt-1.5">{paymentForm.errors.date}</p>}
                                     </div>
                                     <div>

@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { Head, useForm, Link } from "@inertiajs/react";
@@ -216,11 +217,11 @@ export default function Create({ clients = [], managers = [] }) {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
                                     <label className="block text-[13px] font-black text-slate-800 mb-2">Start date</label>
-                                    <input type="date" value={data.start_date} onChange={e => setData("start_date", e.target.value)} className={`${inputClass} cursor-pointer`} />
+                                    <DateField value={data.start_date} onChange={e => setData("start_date", e.target.value)} className={`${inputClass} cursor-pointer`} />
                                 </div>
                                 <div>
                                     <label className="block text-[13px] font-black text-red-600 mb-2">Deadline <span className="text-red-600">*</span></label>
-                                    <input type="date" value={data.deadline} onChange={e => setData("deadline", e.target.value)} className="w-full rounded-xl border border-red-400 bg-red-50/50 px-4 py-3 text-[14px] font-extrabold text-red-700 outline-none focus:bg-white focus:border-red-600 focus:ring-2 focus:ring-red-600/20 shadow-sm transition-colors cursor-pointer" required />
+                                    <DateField value={data.deadline} onChange={e => setData("deadline", e.target.value)} className="w-full rounded-xl border border-red-400 bg-red-50/50 px-4 py-3 text-[14px] font-extrabold text-red-700 outline-none focus:bg-white focus:border-red-600 focus:ring-2 focus:ring-red-600/20 shadow-sm transition-colors cursor-pointer" required />
                                     {errors.deadline && <span className="text-red-600 text-[12px] font-bold mt-2 block">{errors.deadline}</span>}
                                 </div>
 

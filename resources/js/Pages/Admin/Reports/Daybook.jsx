@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router } from '@inertiajs/react';
@@ -104,8 +105,7 @@ export default function Daybook({ selectedDate, formattedDate, summary, accountS
                     <div className="flex flex-wrap items-center gap-3 bg-white p-3 rounded-2xl border border-gray-200 shadow-sm no-print">
                         <div className="flex items-center gap-2 bg-gray-50 px-4 py-2.5 rounded-xl border border-gray-200">
                             <i className="fa-regular fa-calendar text-indigo-600"></i>
-                            <input
-                                type="date"
+                            <DateField
                                 value={date}
                                 onChange={handleDateChange}
                                 className="bg-transparent border-none outline-none text-[14px] font-bold text-gray-700 cursor-pointer p-0"

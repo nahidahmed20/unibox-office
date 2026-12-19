@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, router, Link, usePage } from '@inertiajs/react';
@@ -502,7 +503,7 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white p-6 rounded-2xl border border-slate-300 shadow-md">
                                     <div className="col-span-2 sm:col-span-1">
                                         <label className={labelCls}>Date <span className="text-red-600">*</span></label>
-                                        <input type="date" value={data.date} onChange={e => setData('date', e.target.value)} className={`${inputCls} cursor-pointer`} required />
+                                        <DateField value={data.date} onChange={e => setData('date', e.target.value)} className={`${inputCls} cursor-pointer`} required />
                                     </div>
                                     <div className="col-span-2 sm:col-span-1">
                                         <label className={labelCls}>Purpose</label>
@@ -586,7 +587,7 @@ export default function Index({ investments = {}, accounts = [], existingInvesto
 
                                     <div>
                                         <label className={labelCls}>Payment Date <span className="text-red-600">*</span></label>
-                                        <input type="date" value={returnForm.data.payment_date} onChange={e => returnForm.setData('payment_date', e.target.value)} className={`${inputCls} border-slate-400 cursor-pointer`} required />
+                                        <DateField value={returnForm.data.payment_date} onChange={e => returnForm.setData('payment_date', e.target.value)} className={`${inputCls} border-slate-400 cursor-pointer`} required />
                                     </div>
                                     <div className="sm:col-span-2">
                                         <label className={labelCls}>Repayment Note <span className="text-slate-400 font-bold normal-case tracking-normal">(Optional)</span></label>

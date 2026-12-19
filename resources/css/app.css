@@ -20,6 +20,23 @@
   }
 }
 
+/* Keep prefix icons centered against the input they belong to. */
+.admin-content .relative:has(> input) > .fa-solid.absolute,
+.admin-content .relative:has(> input) > .fa-regular.absolute,
+.admin-content .relative:has(> input) > .fa-brands.absolute,
+.admin-content .relative:has(> input) > .fa.absolute,
+.admin-content .relative:has(> input) > .fas.absolute,
+.admin-content .relative:has(> input) > .far.absolute,
+.admin-content .relative:has(> input) > .fab.absolute,
+.admin-content .relative:has(> input) > span.absolute {
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
 body {
   font-family: 'Jost', sans-serif;
   overflow-x: hidden;

@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { useForm, Head, router, Link, usePage } from "@inertiajs/react";
@@ -506,16 +507,14 @@ export default function Index({
 
                                 {dateFilter === "custom" && (
                                     <div className="flex items-center gap-1.5 bg-white border border-emerald-300 rounded-xl px-2 py-1 shadow-xs">
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={startDate}
                                             onChange={(e) => setStartDate(e.target.value)}
                                             className="border-none bg-transparent p-0 text-[12px] font-bold text-slate-800 outline-none focus:ring-0 cursor-pointer"
                                             title="From Date"
                                         />
                                         <span className="text-slate-400 text-xs">to</span>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={endDate}
                                             onChange={(e) => setEndDate(e.target.value)}
                                             className="border-none bg-transparent p-0 text-[12px] font-bold text-slate-800 outline-none focus:ring-0 cursor-pointer"
@@ -906,8 +905,7 @@ export default function Index({
                                     <label className="block text-[12px] font-black uppercase tracking-wider text-slate-700 mb-1">
                                         Date <span className="text-rose-500">*</span>
                                     </label>
-                                    <input
-                                        type="date"
+                                    <DateField
                                         required
                                         value={data.date}
                                         onChange={(e) => setData("date", e.target.value)}

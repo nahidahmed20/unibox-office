@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { useForm, Head, router, Link, usePage } from "@inertiajs/react";
@@ -643,8 +644,7 @@ export default function Index({ employees = {}, users = [], departments = [], de
 
                                         <div>
                                             <label className="block text-[12px] font-bold text-gray-600 uppercase tracking-wider mb-2">Joining Date <span className="text-red-500">*</span></label>
-                                            <input
-                                                type="date"
+                                            <DateField
                                                 value={data.joining_date}
                                                 onChange={(e) => setData("joining_date", e.target.value)}
                                                 className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-[14px] font-bold text-gray-700 outline-none transition-shadow focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 cursor-pointer shadow-sm"

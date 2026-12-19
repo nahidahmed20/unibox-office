@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, router, Link, usePage } from '@inertiajs/react';
@@ -899,8 +900,7 @@ export default function Index({ clientWithAdvances = { data: [], links: [] }, cl
                                                     Received Date <span className="text-red-600">*</span>
                                                 </label>
                                                 <div className="relative">
-                                                    <input
-                                                        type="date"
+                                                    <DateField
                                                         value={data.date}
                                                         onChange={(e) => setData('date', e.target.value)}
                                                         className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3.5 text-[13.5px] font-black text-slate-800 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 shadow-xs transition-all cursor-pointer"

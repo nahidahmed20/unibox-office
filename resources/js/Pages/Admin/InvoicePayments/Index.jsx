@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { Head, router, Link, usePage, useForm } from "@inertiajs/react";
@@ -35,7 +36,7 @@ function numberToWords(amount) {
 }
 
 const Taka = ({ className = "text-[14px]" }) => (
-    <span style={{ fontFamily: 'Arial, sans-serif', fontStyle: 'normal', fontWeight: 'bold' }} className={`mr-0.5 opacity-80 ${className}`}>৳</span>
+    <i className={`fa-solid fa-bangladeshi-taka-sign mr-0.5 opacity-80 ${className}`} aria-hidden="true"></i>
 );
 
 // 🟢 Premium High Contrast Select Styles
@@ -644,8 +645,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                     {/* From Date */}
                                     <div className="flex items-center gap-1.5 px-2 h-full">
                                         <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 select-none">From</span>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={dateFrom}
                                             onChange={e => { setDateFrom(e.target.value); applyFilters({ date_from: e.target.value }); }}
                                             className="text-[12.5px] font-bold text-slate-800 bg-transparent outline-none cursor-pointer border-none p-0 focus:ring-0 w-[115px] sm:w-[125px]"
@@ -660,8 +660,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                     {/* To Date */}
                                     <div className="flex items-center gap-1.5 px-2 h-full">
                                         <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 select-none">To</span>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={dateTo}
                                             onChange={e => { setDateTo(e.target.value); applyFilters({ date_to: e.target.value }); }}
                                             className="text-[12.5px] font-bold text-slate-800 bg-transparent outline-none cursor-pointer border-none p-0 focus:ring-0 w-[115px] sm:w-[125px]"
@@ -1179,7 +1178,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                             <div className="grid grid-cols-2 gap-5">
                                                 <div>
                                                     <label className="block text-[12px] font-bold text-slate-700 mb-1.5">Date</label>
-                                                    <input type="date" value={data.payment_date} onChange={e => setData('payment_date', e.target.value)} required className="w-full rounded-xl border border-slate-200 py-2.5 px-4 text-[14px] font-medium text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 shadow-sm cursor-pointer transition-all" />
+                                                    <DateField value={data.payment_date} onChange={e => setData('payment_date', e.target.value)} required className="w-full rounded-xl border border-slate-200 py-2.5 px-4 text-[14px] font-medium text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 shadow-sm cursor-pointer transition-all" />
                                                 </div>
                                                 <div>
                                                     <label className="block text-[12px] font-bold text-slate-700 mb-1.5">Note <span className="text-slate-400 font-normal">(optional)</span></label>
@@ -1197,7 +1196,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                                         <span className="bg-emerald-100 px-2.5 py-1 rounded-md text-[11px] border border-emerald-200">Avail: ৳{Number(paymentClient.advance_balance).toLocaleString()}</span>
                                                     </label>
                                                     <div className="relative">
-                                                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-500 font-bold">৳</span>
+                                                        <Taka className="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-500 text-[14px]" />
                                                         <input type="number" step="0.01" min="0" max={paymentClient.advance_balance} value={data.advance_amount} onChange={e => setData('advance_amount', e.target.value)} className="w-full rounded-xl border border-emerald-200 bg-white pl-9 pr-4 py-2.5 text-[14.5px] font-bold text-emerald-800 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 shadow-sm transition-all placeholder:text-emerald-300" placeholder="0.00" />
                                                     </div>
                                                 </div>
@@ -1217,7 +1216,7 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                                                 />
                                                             </div>
                                                             <div className="w-[35%] relative">
-                                                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-indigo-400 font-bold text-[14px]">৳</span>
+                                                                <Taka className="absolute left-3 top-1/2 -translate-y-1/2 text-indigo-400 text-[14px]" />
                                                                 <input type="number" step="0.01" min="0" placeholder="Amount" value={row.amount} onChange={e => updateAccountPayment(index, 'amount', e.target.value)} className="w-full rounded-xl border border-slate-200 py-[9px] pl-7 pr-3 text-[14px] font-bold text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 shadow-sm transition-all bg-white" />
                                                             </div>
                                                             <button type="button" onClick={() => removeAccountPayment(index)} className="w-[10%] flex items-center justify-center rounded-xl bg-white text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 border border-slate-200 transition-all shadow-sm active:scale-95"><i className="fa-solid fa-trash-can text-[13px]"></i></button>
@@ -1257,14 +1256,14 @@ export default function Index({ payments = {}, invoices = [], accounts = [], cli
                                             <div>
                                                 <label className="block text-[12px] font-bold text-slate-700 mb-2">Amount <span className="text-red-500">*</span></label>
                                                 <div className="relative">
-                                                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-500 font-bold">৳</span>
+                                                    <Taka className="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-500 text-[14px]" />
                                                     <input type="number" step="0.01" value={data.amount} onChange={(e) => { const amount = e.target.value; setData(prev => ({ ...prev, amount, account_payments: prev.account_payments?.length === 1 ? [{ ...prev.account_payments[0], amount }] : prev.account_payments })); }} required className="w-full rounded-xl border border-emerald-200 bg-emerald-50/30 pl-9 pr-4 py-2.5 text-[15px] font-bold text-emerald-700 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 shadow-sm transition-all" />
                                                 </div>
                                                 {errors.amount && <span className="mt-1.5 block text-[11px] font-medium text-red-500">{errors.amount}</span>}
                                             </div>
                                             <div>
                                                 <label className="block text-[12px] font-bold text-slate-700 mb-2">Payment Date <span className="text-red-500">*</span></label>
-                                                <input type="date" value={data.payment_date} onChange={(e) => setData("payment_date", e.target.value)} required className="w-full rounded-xl border border-slate-200 bg-white py-2.5 px-4 text-[14px] font-medium text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 shadow-sm cursor-pointer transition-all" />
+                                                <DateField value={data.payment_date} onChange={(e) => setData("payment_date", e.target.value)} required className="w-full rounded-xl border border-slate-200 bg-white py-2.5 px-4 text-[14px] font-medium text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 shadow-sm cursor-pointer transition-all" />
                                             </div>
                                             <div>
                                                 <label className="block text-[12px] font-bold text-slate-700 mb-2">Notes <span className="text-slate-400 font-normal">(optional)</span></label>

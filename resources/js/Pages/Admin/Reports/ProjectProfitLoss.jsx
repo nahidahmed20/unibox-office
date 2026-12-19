@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router } from '@inertiajs/react';
@@ -255,15 +256,13 @@ export default function ProjectProfitLoss({ projects = [], summary = {}, clients
                             </CustomSelect>
                         </div>
                         <div className="flex items-center gap-2 lg:col-span-2">
-                            <input
-                                type="date"
+                            <DateField
                                 value={startDate}
                                 onChange={(e) => { setStartDate(e.target.value); applyFilters({ start_date: e.target.value }); }}
                                 className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-[13px]"
                                 title="From Date"
                             />
-                            <input
-                                type="date"
+                            <DateField
                                 value={endDate}
                                 onChange={(e) => { setEndDate(e.target.value); applyFilters({ end_date: e.target.value }); }}
                                 className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-[13px]"

@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router } from '@inertiajs/react';
@@ -220,15 +221,13 @@ export default function ExpenseAnalysis({
                     {activeTab === 'expense_category' && (
                         <div className="flex items-center gap-2">
                             <span className="text-[12px] font-bold text-slate-500">Date:</span>
-                            <input
-                                type="date"
+                            <DateField
                                 value={startDate}
                                 onChange={(e) => { setStartDate(e.target.value); applyDateFilter({ start_date: e.target.value }); }}
                                 className="rounded-xl border border-gray-200 px-3 py-2 text-[13px]"
                             />
                             <span className="text-gray-400">to</span>
-                            <input
-                                type="date"
+                            <DateField
                                 value={endDate}
                                 onChange={(e) => { setEndDate(e.target.value); applyDateFilter({ end_date: e.target.value }); }}
                                 className="rounded-xl border border-gray-200 px-3 py-2 text-[13px]"

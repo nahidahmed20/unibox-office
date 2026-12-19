@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, router, Link, usePage } from '@inertiajs/react';
@@ -812,7 +813,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
 
                                         <div>
                                             <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-widest mb-2">Payment Date <span className="text-red-600">*</span></label>
-                                            <input type="date" value={payForm.data.date} onChange={e => payForm.setData("date", e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-[13.5px] font-black text-slate-800 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 cursor-pointer shadow-xs transition-all" required />
+                                            <DateField value={payForm.data.date} onChange={e => payForm.setData("date", e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-[13.5px] font-black text-slate-800 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 cursor-pointer shadow-xs transition-all" required />
                                         </div>
                                     </div>
                                 </div>
@@ -995,8 +996,7 @@ export default function Index({ vendors = { data: [], links: [] }, accounts = []
                                                 Transaction Date <span className="text-red-600">*</span>
                                             </label>
                                             <div className="relative">
-                                                <input
-                                                    type="date"
+                                                <DateField
                                                     required
                                                     value={walletForm.data.date}
                                                     onChange={e => walletForm.setData('date', e.target.value)}

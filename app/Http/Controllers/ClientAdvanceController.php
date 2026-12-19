@@ -143,7 +143,7 @@ class ClientAdvanceController extends Controller
 
                 $newAmount = $request->amount;
                 $service = app(\App\Services\AccountAllocationService::class);
-                if ($service->reverse($advance, 'credit') === 0 && $advance->account_id) {
+                if ($service->reverse($advance, 'credit', true) === 0 && $advance->account_id) {
                     Account::whereKey($advance->account_id)->decrement('current_balance', (float) $advance->amount);
                 }
 

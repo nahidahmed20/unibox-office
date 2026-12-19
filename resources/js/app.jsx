@@ -9,6 +9,19 @@ import '../css/AdminTable.css';
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 const exactTitlePrefix = 'exact:';
 
+const applyBritishDateLocale = () => {
+    document.documentElement.lang = 'en-GB';
+    document.querySelectorAll('input[type="date"]').forEach((input) => {
+        input.setAttribute('lang', 'en-GB');
+    });
+};
+
+applyBritishDateLocale();
+new MutationObserver(applyBritishDateLocale).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+});
+
 createInertiaApp({
     title: (title) => title.startsWith(exactTitlePrefix)
         ? title.slice(exactTitlePrefix.length)

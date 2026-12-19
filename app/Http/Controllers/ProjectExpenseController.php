@@ -289,7 +289,9 @@ class ProjectExpenseController extends Controller
         if (($validated['pay_type'] ?? null) === 'wallet') {
             $validated['account_payments'] = $completeAccountAllocations;
             $validated['account_id'] = $completeAccountAllocations[0]['account_id'] ?? null;
-            if (!$completeAccountAllocations) $cashDeduction = 0;
+            if ($cashDeduction > 0 && !$completeAccountAllocations) {
+                throw new \Exception('Insufficient vendor advance balance. Select an account to cover the remaining amount or reduce the payment amount.');
+            }
         }
         $actualExpensePaid = $walletDeduction + $cashDeduction;
         $overpayment = max($totalPaid - $bill, 0);

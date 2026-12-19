@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef } from "react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { useForm, Head, router, Link, usePage } from "@inertiajs/react";
@@ -441,8 +442,7 @@ export default function Index({
                                 <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 p-1 bg-white border border-indigo-200 hover:border-indigo-400 rounded-xl shadow-xs focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all animate-[fadeIn_0.2s_ease-out]">
                                     <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg">
                                         <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600">From</span>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={startDate}
                                             onChange={(e) => setStartDate(e.target.value)}
                                             className="border-none bg-transparent p-0 text-[12.5px] font-black text-slate-800 outline-none focus:ring-0 cursor-pointer min-w-[125px]"
@@ -452,8 +452,7 @@ export default function Index({
                                     <span className="text-slate-400 font-bold text-[12px] px-0.5">to</span>
                                     <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg">
                                         <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600">To</span>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={endDate}
                                             onChange={(e) => setEndDate(e.target.value)}
                                             className="border-none bg-transparent p-0 text-[12.5px] font-black text-slate-800 outline-none focus:ring-0 cursor-pointer min-w-[125px]"
@@ -716,8 +715,7 @@ export default function Index({
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                                             <div>
                                                 <label className="block text-[11.5px] sm:text-[12.5px] font-black text-slate-800 uppercase tracking-widest mb-2 sm:mb-2.5">Transaction Date <span className="text-red-600">*</span></label>
-                                                <input
-                                                    type="date" value={data.date} onChange={e => setData('date', e.target.value)}
+                                                <DateField value={data.date} onChange={e => setData('date', e.target.value)}
                                                     className={`${inputClass} cursor-pointer`} required
                                                 />
                                                 {errors.date && <p className="text-red-600 text-[11px] font-bold mt-1.5">{errors.date}</p>}

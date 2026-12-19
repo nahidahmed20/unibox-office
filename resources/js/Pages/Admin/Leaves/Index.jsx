@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, router, Link, usePage } from '@inertiajs/react';
@@ -650,8 +651,7 @@ export default function Index({ leaves = { data: [], links: [] }, users = [] }) 
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-5 bg-gray-50 border border-gray-100 rounded-2xl">
                                     <div>
                                         <label className="block text-[12px] font-bold text-gray-600 uppercase tracking-wider mb-2">Start Date <span className="text-red-500">*</span></label>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={data.start_date}
                                             onChange={e => setData('start_date', e.target.value)}
                                             className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-[14px] font-bold text-gray-700 outline-none transition-shadow focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 cursor-pointer shadow-sm"
@@ -660,8 +660,7 @@ export default function Index({ leaves = { data: [], links: [] }, users = [] }) 
                                     </div>
                                     <div>
                                         <label className="block text-[12px] font-bold text-gray-600 uppercase tracking-wider mb-2">End Date <span className="text-red-500">*</span></label>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={data.end_date}
                                             onChange={e => setData('end_date', e.target.value)}
                                             className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-[14px] font-bold text-gray-700 outline-none transition-shadow focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 cursor-pointer shadow-sm"

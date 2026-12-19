@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -103,7 +104,7 @@ export default function TransactionsReport({ transactions = { data: [], links: [
     const exportRows = useMemo(() => {
         return recordList.map((tx, idx) => [
             idx + 1,
-            tx.transaction_date ? new Date(tx.transaction_date).toLocaleDateString() : '',
+            tx.transaction_date ? new Date(tx.transaction_date).toLocaleDateString('en-GB') : '',
             tx.account?.name || 'N/A',
             getSourceMeta(tx.source_type)?.label || tx.source_type || 'System',
             tx.description || '',
@@ -242,9 +243,9 @@ export default function TransactionsReport({ transactions = { data: [], links: [
                                 <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Date Range</label>
                                 <div className="flex items-center bg-slate-50/50 hover:bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-sm transition-all focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20">
                                     <i className="fa-regular fa-calendar-days text-slate-400 text-[13px] mr-2"></i>
-                                    <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="bg-transparent border-none text-[12.5px] font-medium p-0 outline-none cursor-pointer w-full text-slate-700" />
+                                    <DateField value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="bg-transparent border-none text-[12.5px] font-medium p-0 outline-none cursor-pointer w-full text-slate-700" />
                                     <span className="text-slate-300 mx-2">–</span>
-                                    <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="bg-transparent border-none text-[12.5px] font-medium p-0 outline-none cursor-pointer w-full text-slate-700" />
+                                    <DateField value={toDate} onChange={(e) => setToDate(e.target.value)} className="bg-transparent border-none text-[12.5px] font-medium p-0 outline-none cursor-pointer w-full text-slate-700" />
                                 </div>
                             </div>
 

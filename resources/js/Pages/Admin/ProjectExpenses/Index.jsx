@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router, Link, usePage } from '@inertiajs/react';
@@ -389,8 +390,7 @@ export default function Index({ project_expenses = { data: [], links: [] }, proj
                         <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:border-slate-400 rounded-xl shadow-sm focus-within:ring-2 focus-within:ring-indigo-500/20 transition-all min-h-[42px]">
                             <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg">
                                 <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600">From</span>
-                                <input
-                                    type="date"
+                                <DateField
                                     value={dateFrom}
                                     onChange={(e) => { setDateFrom(e.target.value); setYearFilter(''); }}
                                     className="border-none bg-transparent p-0 text-[12.5px] font-black text-slate-800 outline-none focus:ring-0 cursor-pointer min-w-[125px]"
@@ -400,8 +400,7 @@ export default function Index({ project_expenses = { data: [], links: [] }, proj
                             <span className="text-slate-400 font-bold text-[12px] px-0.5">to</span>
                             <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg">
                                 <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600">To</span>
-                                <input
-                                    type="date"
+                                <DateField
                                     value={dateTo}
                                     onChange={(e) => { setDateTo(e.target.value); setYearFilter(''); }}
                                     className="border-none bg-transparent p-0 text-[12.5px] font-black text-slate-800 outline-none focus:ring-0 cursor-pointer min-w-[125px]"

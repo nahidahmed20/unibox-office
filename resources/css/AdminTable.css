@@ -353,67 +353,6 @@ body {
     background: #2c3345;
 }
 
-/* Popup */
-.swal2-popup {
-    width: 480px !important;
-    max-width: 90% !important; /* Added for responsiveness */
-    padding: 34px 28px !important;
-    border-radius: 8px !important;
-    box-sizing: border-box;
-}
-
-/* Icon */
-.swal2-icon.swal2-warning {
-    width: 78px !important;
-    height: 78px !important;
-    margin: 0 auto 22px !important;
-}
-
-.swal2-icon.swal2-warning .swal2-icon-content {
-    font-size: 42px !important;
-}
-
-/* Title */
-.swal2-title {
-    font-family: Georgia, serif !important;
-    font-size: 30px !important;
-    font-weight: 700 !important;
-    color: #444 !important;
-}
-
-/* Text */
-.swal2-html-container {
-    font-size: 17px !important;
-    color: #666 !important;
-    margin-bottom: 5px !important;
-    line-height: 1.5;
-}
-
-/* Buttons */
-.swal2-actions {
-    gap: 14px !important;
-    margin-top: 0 !important;
-    flex-wrap: wrap; /* Allows stacking on very small screens */
-}
-
-.swal2-confirm,
-.swal2-cancel {
-    width: 150px !important;
-    max-width: 100% !important;
-    height: 48px !important;
-    border-radius: 30px !important;
-    font-size: 16px !important;
-    font-weight: 500;
-}
-
-.swal2-confirm {
-    background: #ef4b43 !important;
-}
-
-.swal2-cancel {
-    background: #727b87 !important;
-}
-
 /* Unibox Premium Admin Login Theme */
 .unibox-wrapper {
     min-height: 100vh;
@@ -600,14 +539,6 @@ body {
         text-align: center;
     }
 
-    /* Sweet Alert */
-    .swal2-popup {
-        padding: 24px 20px !important;
-    }
-    .swal2-title {
-        font-size: 24px !important;
-    }
-
     /* Unibox Login Card */
     .unibox-card {
         padding: 30px 20px;
@@ -620,12 +551,5 @@ body {
     }
     .export-btn {
         width: 100%;
-    }
-    .swal2-actions {
-        flex-direction: column;
-        width: 100%;
-    }
-    .swal2-confirm, .swal2-cancel {
-        width: 100% !important;
     }
 }

@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -396,11 +397,11 @@ export default function Index({
                             </div>
                             <div className="w-full sm:w-auto">
                                 <label className={labelClass}>Loan date from</label>
-                                <input type="date" value={startDate} max={endDate || undefined} onChange={event => setStartDate(event.target.value)} className={`${inputClass} py-2.5`} />
+                                <DateField value={startDate} max={endDate || undefined} onChange={event => setStartDate(event.target.value)} className={`${inputClass} py-2.5`} />
                             </div>
                             <div className="w-full sm:w-auto">
                                 <label className={labelClass}>Loan date to</label>
-                                <input type="date" value={endDate} min={startDate || undefined} onChange={event => setEndDate(event.target.value)} className={`${inputClass} py-2.5`} />
+                                <DateField value={endDate} min={startDate || undefined} onChange={event => setEndDate(event.target.value)} className={`${inputClass} py-2.5`} />
                             </div>
                             {(startDate || endDate) && (
                                 <button type="button" onClick={() => { setStartDate(''); setEndDate(''); }} className="w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 sm:w-auto">
@@ -804,7 +805,7 @@ export default function Index({
                                         </div>
                                         <div>
                                             <label className={labelClass}>{loanForm.data.direction === 'lent' ? 'Lending date' : 'Borrowing date'}</label>
-                                            <input type="date" value={loanForm.data.date} onChange={event => loanForm.setData('date', event.target.value)} className={inputClass} required />
+                                            <DateField value={loanForm.data.date} onChange={event => loanForm.setData('date', event.target.value)} className={inputClass} required />
                                         </div>
                                     </div>
                                 </section>
@@ -943,7 +944,7 @@ export default function Index({
                                 </div>
                                 <div>
                                     <label className={labelClass}>Payment date</label>
-                                    <input type="date" value={repaymentForm.data.payment_date} onChange={event => repaymentForm.setData('payment_date', event.target.value)} className={inputClass} required />
+                                    <DateField value={repaymentForm.data.payment_date} onChange={event => repaymentForm.setData('payment_date', event.target.value)} className={inputClass} required />
                                 </div>
                                 <div>
                                     <label className={labelClass}>Note (optional)</label>
@@ -981,7 +982,7 @@ export default function Index({
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div>
                                     <label className={labelClass}>Payment date</label>
-                                    <input type="date" value={bulkRepaymentForm.data.payment_date} onChange={event => bulkRepaymentForm.setData('payment_date', event.target.value)} className={inputClass} required />
+                                    <DateField value={bulkRepaymentForm.data.payment_date} onChange={event => bulkRepaymentForm.setData('payment_date', event.target.value)} className={inputClass} required />
                                 </div>
                                 <div>
                                     <label className={labelClass}>Shared note (optional)</label>

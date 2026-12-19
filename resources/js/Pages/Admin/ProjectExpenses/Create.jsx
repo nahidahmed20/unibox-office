@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useMemo, useEffect } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, useForm, Link } from '@inertiajs/react';
@@ -297,8 +298,7 @@ export default function Create({ projects = [], categories = [], accounts = [], 
                                         <label className="block text-[11.5px] font-black text-slate-700 uppercase tracking-wider mb-2">
                                             Transaction Date <span className="text-rose-600">*</span>
                                         </label>
-                                        <input
-                                            type="date"
+                                        <DateField
                                             value={data.date}
                                             onChange={e => setData('date', e.target.value)}
                                             className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[14px] font-bold text-slate-900 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 shadow-xs transition-all cursor-pointer"

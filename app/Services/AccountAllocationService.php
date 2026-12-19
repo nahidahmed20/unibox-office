@@ -111,7 +111,7 @@ class AccountAllocationService
         }
     }
 
-    public function reverse(Model $source, ?string $type = null): int
+    public function reverse(Model $source, ?string $type = null, bool $allowNegative = false): int
     {
         $transactions = Transaction::where('transactionable_type', $source->getMorphClass())
             ->where('transactionable_id', $source->getKey())
@@ -125,7 +125,7 @@ class AccountAllocationService
                 if ($transaction->type === 'debit') {
                     $account->increment('current_balance', $transaction->amount);
                 } else {
-                    if ((float) $account->current_balance < (float) $transaction->amount) {
+                    if (!$allowNegative && (float) $account->current_balance < (float) $transaction->amount) {
                         throw ValidationException::withMessages([
                             'account_payments' => "Insufficient balance in {$account->name} to reverse this payment.",
                         ]);

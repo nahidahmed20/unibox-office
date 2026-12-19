@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState } from "react";
 import AdminLayout from "@/Layouts/AdminLayout";
 import { Head, Link, usePage } from "@inertiajs/react";
@@ -731,11 +732,11 @@ export default function Dashboard({
                         <form method="get" action={route("dashboard")} className="flex flex-wrap items-end gap-3">
                             <label className="text-[11px] font-bold text-slate-600">
                                 From
-                                <input type="date" name="start_date" defaultValue={loanFilters.start_date || ""} className="mt-1 block rounded-xl border-slate-200 text-sm" />
+                                <DateField name="start_date" defaultValue={loanFilters.start_date || ""} className="mt-1 block rounded-xl border-slate-200 text-sm" />
                             </label>
                             <label className="text-[11px] font-bold text-slate-600">
                                 To
-                                <input type="date" name="end_date" defaultValue={loanFilters.end_date || ""} className="mt-1 block rounded-xl border-slate-200 text-sm" />
+                                <DateField name="end_date" defaultValue={loanFilters.end_date || ""} className="mt-1 block rounded-xl border-slate-200 text-sm" />
                             </label>
                             <button type="submit" className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-slate-700">Apply</button>
                             {(loanFilters.start_date || loanFilters.end_date) && (

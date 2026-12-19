@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, Link } from '@inertiajs/react';
@@ -111,7 +112,7 @@ export default function Create({ clients = [], projects = [], nextInvoiceNumber 
     const filteredProjects = data.client_id ? projects.filter((p) => p.client_id == data.client_id) : projects;
     const projectOptions = filteredProjects.map((p) => ({
         value: p.id,
-        label: `${p.title} - (Date: ${new Date(p.created_at).toLocaleDateString()})`
+        label: `${p.title} - (Date: ${new Date(p.created_at).toLocaleDateString('en-GB')})`
     }));
 
     const getAvailableProjectOptions = () => projectOptions;
@@ -300,12 +301,12 @@ export default function Create({ clients = [], projects = [], nextInvoiceNumber 
                                 {/* 🟢 Date moved to the very first place */}
                                 <div>
                                     <label className="block text-[13px] font-black text-slate-800 mb-2">Invoice date <span className="text-red-600">*</span></label>
-                                    <input type="date" value={data.invoice_date} onChange={(e) => setData("invoice_date", e.target.value)} className={`${inputClass} cursor-pointer`} required />
+                                    <DateField value={data.invoice_date} onChange={(e) => setData("invoice_date", e.target.value)} className={`${inputClass} cursor-pointer`} required />
                                 </div>
 
                                 <div>
                                     <label className="block text-[13px] font-black text-red-600 mb-2">Payment due date <span className="text-red-600">*</span></label>
-                                    <input type="date" value={data.due_date} onChange={(e) => setData("due_date", e.target.value)} className="w-full rounded-xl border border-red-400 bg-red-50/50 px-4 py-3 text-[14px] font-extrabold text-red-700 outline-none focus:bg-white focus:border-red-600 focus:ring-2 focus:ring-red-600/20 shadow-sm transition-colors cursor-pointer" required />
+                                    <DateField value={data.due_date} onChange={(e) => setData("due_date", e.target.value)} className="w-full rounded-xl border border-red-400 bg-red-50/50 px-4 py-3 text-[14px] font-extrabold text-red-700 outline-none focus:bg-white focus:border-red-600 focus:ring-2 focus:ring-red-600/20 shadow-sm transition-colors cursor-pointer" required />
                                 </div>
 
                                 <div className="md:col-span-2">

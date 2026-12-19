@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -736,7 +737,7 @@ export default function Show({ vendor, payments = [], ledgers = [], bills = [], 
                                 {advanceForm.errors.amount && <span className="mt-1 block text-rose-600">{advanceForm.errors.amount}</span>}
                             </label>
                             <label className="text-xs font-bold text-slate-600">Date
-                                <input type="date" required value={advanceForm.data.date || ''} onChange={e => advanceForm.setData('date', e.target.value)} className="mt-1 w-full rounded-lg border-slate-300 text-sm font-bold" />
+                                <DateField required value={advanceForm.data.date || ''} onChange={e => advanceForm.setData('date', e.target.value)} className="mt-1 w-full rounded-lg border-slate-300 text-sm font-bold" />
                                 {advanceForm.errors.date && <span className="mt-1 block text-rose-600">{advanceForm.errors.date}</span>}
                             </label>
                         </div>

@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, router, Link, usePage } from '@inertiajs/react';
@@ -559,7 +560,7 @@ export default function Index({ advances = [], filters = {}, accounts = [], empl
                                                 isClearable
                                             />
                                         </div>
-                                        <div><label className="block text-[11.5px] font-black text-slate-600 uppercase tracking-widest mb-2.5">Issue Date <span className="text-red-500">*</span></label><input type="date" value={data.date} onChange={e => setData('date', e.target.value)} className={inputClass} required /></div>
+                                        <div><label className="block text-[11.5px] font-black text-slate-600 uppercase tracking-widest mb-2.5">Issue Date <span className="text-red-500">*</span></label><DateField value={data.date} onChange={e => setData('date', e.target.value)} className={inputClass} required /></div>
                                         <div className="md:col-span-2"><label className="block text-[11.5px] font-black text-slate-600 uppercase tracking-widest mb-2.5">Extra Notes <span className="text-slate-400 font-bold normal-case">(Optional)</span></label><textarea value={data.notes} onChange={e => setData('notes', e.target.value)} rows="2" className="w-full rounded-[0.875rem] border border-slate-300 p-4 text-[14.5px] font-bold text-slate-900 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 shadow-sm transition-all resize-none" placeholder="Additional details..."></textarea></div>
                                     </div>
                                 </div>

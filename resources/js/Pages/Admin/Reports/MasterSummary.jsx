@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useState } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, router } from '@inertiajs/react';
@@ -236,11 +237,11 @@ export default function MasterSummary({ filters, accounts, clientDues, vendorDue
                     <form onSubmit={applyFilter} className="flex flex-wrap items-center gap-3">
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1">Start Date</label>
-                            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="rounded-xl border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500 py-2 px-3 shadow-sm" />
+                            <DateField value={startDate} onChange={e => setStartDate(e.target.value)} className="rounded-xl border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500 py-2 px-3 shadow-sm" />
                         </div>
                         <div>
                             <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1">End Date</label>
-                            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="rounded-xl border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500 py-2 px-3 shadow-sm" />
+                            <DateField value={endDate} onChange={e => setEndDate(e.target.value)} className="rounded-xl border-gray-300 text-sm focus:ring-indigo-500 focus:border-indigo-500 py-2 px-3 shadow-sm" />
                         </div>
                         <div className="self-end flex gap-2">
                             <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm transition-colors">

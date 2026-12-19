@@ -198,6 +198,33 @@ class PaymentAccountingTest extends TestCase
         $this->assertEquals(10000, $this->account->fresh()->current_balance);
     }
 
+    public function test_client_advance_update_can_reverse_when_cash_balance_is_lower_than_old_advance(): void
+    {
+        $client = Client::create(['name' => 'Advance Update Client']);
+
+        $this->post(route('admin.client-advances.store'), [
+            'client_id' => $client->id,
+            'account_payments' => [['account_id' => $this->account->id, 'amount' => 500]],
+            'amount' => 500,
+            'date' => '2026-09-01',
+            'note' => 'Original advance',
+        ])->assertSessionHasNoErrors();
+
+        $advance = ClientAdvance::where('client_id', $client->id)->firstOrFail();
+        $this->account->update(['current_balance' => 100]);
+
+        $this->put(route('admin.client-advances.update', $advance), [
+            'client_id' => $client->id,
+            'account_payments' => [['account_id' => $this->account->id, 'amount' => 300]],
+            'amount' => 300,
+            'date' => '2026-09-02',
+            'note' => 'Updated advance',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertEquals(-100, (float) $this->account->fresh()->current_balance);
+        $this->assertEquals(300, (float) $advance->fresh()->amount);
+    }
+
     public function test_deleting_legacy_client_advance_payment_restores_advance_balance(): void
     {
         $client = Client::create(['name' => 'Legacy Advance Refund Client']);

@@ -1,3 +1,4 @@
+import DateField from '@/Components/DateField';
 import React, { useEffect, useRef } from 'react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { useForm, Head, Link } from '@inertiajs/react';
@@ -129,7 +130,7 @@ export default function Edit({ challan, clients = [], projects = [] }) {
                                 </div>
                                 <div>
                                     <label className="mb-1.5 block text-[11px] font-black uppercase tracking-wider text-slate-600">Challan date</label>
-                                    <input type="date" value={data.challan_date} onChange={event => setData('challan_date', event.target.value)} className={inputClass} />
+                                    <DateField value={data.challan_date} onChange={event => setData('challan_date', event.target.value)} className={inputClass} />
                                 </div>
                                 <div>
                                     <label className="mb-1.5 block text-[11px] font-black uppercase tracking-wider text-slate-600">Delivery status</label>
