@@ -76,7 +76,7 @@ export default function Ledger({ employee, advancesHistory, settlements, summary
         <AdminLayout>
             <Head title={`${employee.name} - Advance Ledger`} />
 
-            <div className="flex flex-col gap-6 max-w-7xl mx-auto pb-12 mt-6 px-4 sm:px-6">
+            <div className="flex w-full min-w-0 flex-col gap-6 pb-12 mt-6">
                 
                 {/* Header Profile Area */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
